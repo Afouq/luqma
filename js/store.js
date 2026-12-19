@@ -88,7 +88,7 @@ function drawCart() {
     return `<h3><bdi>${esc(s.name)}</bdi></h3>${l.map(x => `<div class="row"><span>${esc(x.name)}${x.vt ? `<small>${esc(x.vt)}</small>` : ''}${x.opts.map(o => `<small>${esc(o)}</small>`).join('')}</span><div class="qty"><button type="button" data-dec="${esc(x.key)}" aria-label="أنقص">−</button><b>${x.q}</b><button type="button" data-inc="${esc(x.key)}" aria-label="زد">+</button></div><span class="price">${omr(x.p * x.q)}</span></div>`).join('')}
     <p><b>المجموع: ${omr(total(l))}</b></p>
     <div class="acts"><button type="button" data-checkout="${s.id}">إتمام الطلب من ${esc(s.name)}</button></div>`;
-  }).join('<hr>');
+  }).filter(Boolean).join('<hr>');
 }
 
 // ---------- إتمام الطلب ----------
@@ -227,9 +227,9 @@ function showInvoice(o, when) {
   const txt = invoiceText(o, when);
   document.getElementById('cartBody').innerHTML = `
   <div class="inv">
-    <p><span class="badge">انرسل الطلب</span></p>
+    <p><span class="badge">${db ? 'انرسل الطلب' : 'الفاتورة جاهزة'}</span></p>
     <h3>${SITE}</h3>
-    <p>رقم الطلب: <b dir="ltr">${esc(o.no)}</b><br>التاريخ: ${esc(when.toLocaleString('ar-OM'))}<br>المحل: <bdi>${esc(s.name)}</bdi><br>الاسم: ${esc(o.name)}<br>الهاتف: <bdi>${esc(o.phone)}</bdi></p>
+    <p>رقم الطلب: <b dir="ltr">${esc(o.no)}</b><br>التاريخ: ${esc(when.toLocaleString('ar-OM'))}<br>المحل: <bdi>${esc(s.name)}</bdi><br>الاسم: ${esc(o.name)}<br>الهاتف: <bdi dir="ltr">${esc(o.phone)}</bdi></p>
     <table><thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th></tr></thead><tbody>
     ${o.items.map(x => `<tr><td>${esc(x.name)}${x.vt ? ' (' + esc(x.vt) + ')' : ''}${x.opts.length ? '<br><small>' + esc(x.opts.join(' / ')) + '</small>' : ''}</td><td>${x.q}</td><td>${omr(x.p * x.q)}</td></tr>`).join('')}
     </tbody></table>
