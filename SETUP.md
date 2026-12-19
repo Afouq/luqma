@@ -4,7 +4,7 @@
 
 ## 1. مشروع Firebase جديد
 1. افتحي https://console.firebase.google.com واضغطي **Add project**، سمّيه مثلًا `luqma-hania` (بدون Google Analytics).
-2. من **Build > Authentication** اضغطي **Get started**، وفعّلي **Email/Password**.
+2. من **Build > Authentication** اضغطي **Get started**، وفعّلي **Email/Password** و **Google**.
 3. من **Build > Firestore Database** اضغطي **Create database**، اختاري **Production mode**، واختاري أقرب موقع.
 4. من **Firestore > Rules** امسحي اللي فيه، والصقي محتوى ملف `firestore.rules`، وغيّري `ضعي_ايميلك@example.com` لإيميلك، واضغطي **Publish**.
 5. من **Project settings** (الترس) > **Your apps** اضغطي أيقونة الويب `</>`، سمّي التطبيق `luqma`، وانسخي قيم `apiKey` و `authDomain` و `projectId` و `appId`.
@@ -25,9 +25,9 @@
 (أو ارسلي القيم وأحطها أنا.)
 
 ## 4. الحسابات
-1. افتحي `https://afouq.github.io/shops-window/seller.html`، اكتبي إيميلك (نفس إيميل المسؤولة) وكلمة مرور، واضغطي **أول مرة؟ سوّي حساب**.
+1. افتحي `https://afouq.github.io/shops-window/seller.html` وادخلي بحساب Google، أو اكتبي إيميلك (نفس إيميل المسؤولة) وكلمة مرور واضغطي **أول مرة؟ سوّي حساب**.
 2. تحت **البائعين** أضيفي إيميل كل بائع واختاري محله.
-3. البائع يفتح نفس الصفحة ويسوي حساب بنفس الإيميل، وبعدها يغير إيميل الطلبات ورقم التحويل من **بيانات المحل**.
+3. البائع يفتح نفس الصفحة ويدخل بحساب Google أو يسوي حساب بنفس الإيميل، وبعدها يغير إيميل الطلبات ورقم التحويل من **بيانات المحل**.
 
 ## ملاحظات
 - إيميل الطلبات المبدئي `J@.com` ورقم التحويل `00000000` لين كل بائع يغيرها. ما دام الإيميل `J@.com` ما توصل إيميلات، والطلبات تظهر في لوحة البائع.

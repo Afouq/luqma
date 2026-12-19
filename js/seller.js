@@ -32,6 +32,14 @@ async function init() {
     try { await A.sendPasswordResetEmail(auth, $('le').value.trim()); $('lmsg').textContent = 'أرسلنا رابط تغيير كلمة المرور لإيميلك.'; }
     catch (er) { $('lmsg').textContent = 'ما قدرنا نرسل الرابط.'; }
   };
+  $('google').onclick = async () => {
+    $('lmsg').textContent = '';
+    try { await A.signInWithPopup(auth, new A.GoogleAuthProvider()); }
+    catch (er) {
+      if (er.code === 'auth/popup-blocked' || er.code === 'auth/operation-not-supported-in-this-environment') A.signInWithRedirect(auth, new A.GoogleAuthProvider());
+      else if (er.code !== 'auth/popup-closed-by-user' && er.code !== 'auth/cancelled-popup-request') $('lmsg').textContent = 'ما قدرنا ندخل بحساب Google.';
+    }
+  };
   $('out').onclick = () => A.signOut(auth);
   $('bigClose').onclick = () => $('big').close();
 }
