@@ -208,7 +208,7 @@ async function submitOrder(sid, f) {
 
 function invoiceText(o, when) {
   const s = shops.find(x => x.id === o.shop);
-  return `فاتورة ${SITE}\nرقم الطلب: ${o.no}\nالتاريخ: ${when.toLocaleString('ar-OM')}\nالمحل: ${s.name}\nالاسم: ${o.name}\nالهاتف: ${o.phone}\n` +
+  return `فاتورة ${SITE}\nرقم الطلب: ${o.no}\nالتاريخ: ${when.toLocaleString('ar-OM')}\nالمحل: ${s.name}\nالاسم: ${o.name}\nالإيميل: ${o.email}\nالهاتف: ${o.phone}\n` +
     o.items.map(x => '- ' + line(x)).join('\n') +
     `\nالمجموع: ${omr(o.total)}\nالدفع: ${o.pay === 'transfer' ? 'تحويل، الإيصال مرفوع في الموقع' : 'تحويل، الإيصال يرسل في انستقرام'}`;
 }
