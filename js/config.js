@@ -2,10 +2,10 @@
 
 // 1) إعدادات Firebase (من Project settings > Your apps > Web app)
 export const firebaseConfig = {
-  apiKey: "ضعي_apiKey",
-  authDomain: "ضعي_authDomain",
-  projectId: "ضعي_projectId",
-  appId: "ضعي_appId"
+  apiKey: "AIzaSyAiEvK5_pswa6o78xHXUzTdTDRuoz1cqzY",
+  authDomain: "luqma-haniya-89e47.firebaseapp.com",
+  projectId: "luqma-haniya-89e47",
+  appId: "1:471032171547:web:e0b64dca85dd53c747bcbe"
 };
 
 // 2) إيميل المسؤولة (أنتِ): تتحكمين في المحلين ثنينهم. نفس الإيميل لازم ينكتب في firestore.rules
