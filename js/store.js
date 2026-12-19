@@ -1,0 +1,272 @@
+import { shops, pid, omr, esc } from './menu.js';
+import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js';
+
+const SITE = 'لقمه هنيه';
+const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
+let db = null, fs = null;
+let stock = {}; // pid -> {available, limit, qty, soldOut}
+let shopInfo = {}; // id -> {email, transfer} من لوحة البائع
+const conf = sid => ({ ...SHOPS[sid], ...(shopInfo[sid] || {}) });
+
+// ---------- Firebase (اختياري: يشتغل لما تتعبى الإعدادات) ----------
+async function initFirebase() {
+  if (!firebaseReady) return;
+  const { initializeApp } = await import(FB + 'firebase-app.js');
+  fs = await import(FB + 'firebase-firestore.js');
+  db = fs.getFirestore(initializeApp(firebaseConfig));
+  fs.onSnapshot(fs.collection(db, 'stock'), snap => {
+    stock = {};
+    snap.forEach(d => stock[d.id] = d.data());
+    render();
+  });
+  fs.onSnapshot(fs.collection(db, 'shops'), snap => {
+    snap.forEach(d => shopInfo[d.id] = d.data());
+  });
+}
+
+// حالة المنتج من لوحة البائع
+function state(id) {
+  const s = stock[id];
+  if (!s) return { ok: true };
+  if (s.available === false) return { ok: false, why: 'غير متوفر اليوم' };
+  if (s.soldOut) return { ok: false, why: 'نفذ' };
+  if (s.limit && (s.qty ?? 0) <= 0) return { ok: false, why: 'نفذ' };
+  if (s.limit) return { ok: true, left: s.qty };
+  return { ok: true };
+}
+
+// ---------- السلة ----------
+let cart = [];
+try { cart = JSON.parse(localStorage.getItem('luqma-cart') || '[]'); } catch (e) {}
+if (!Array.isArray(cart)) cart = [];
+const save = () => { try { localStorage.setItem('luqma-cart', JSON.stringify(cart)); } catch (e) {} };
+const inCart = id => cart.filter(x => x.pid === id).reduce((a, b) => a + b.q, 0);
+
+const card = (s, p, i) => {
+  const id = pid(s.id, i), st = state(id);
+  return `<article class="card${st.ok ? '' : ' off'}"><div class="pic"><img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy"></div><div class="body"><h3>${esc(p.name)}</h3>${p.note ? `<div>${esc(p.note)}</div>` : ''}
+  ${p.v.length > 1 ? `<div class="opts"><div>${p.v.map((v, j) => `<label><input type="radio" name="v-${id}" value="${j}" ${j ? '' : 'checked'}>${esc(v.t)} = <b>${esc(v.l)}</b></label>`).join('')}</div></div>` : `<div class="price">${esc(p.v[0].l)}${p.v[0].t ? ' ' + esc(p.v[0].t) : ''}</div>`}
+  ${(p.o || []).map((g, k) => `<div class="opts"><b>${esc(g.t)}</b><div>${g.i.map(x => `<label><input type="checkbox" data-g="${k}" value="${esc(x)}">${esc(x)}</label>`).join('')}</div></div>`).join('')}
+  ${st.ok ? (st.left != null ? `<div class="stock">باقي ${st.left}</div>` : '') : `<div class="stock">${st.why}</div>`}
+  <button type="button" data-add="${s.id}:${i}" ${st.ok ? '' : 'disabled'}>${st.ok ? 'أضف للسلة' : st.why}</button></div></article>`;
+};
+
+function render() {
+  document.getElementById('shops').innerHTML = shops.map(s => `
+  <section class="band shop" id="${s.id}"><div class="wrap">
+    <div class="shophead"><div>${s.logo ? `<img class="logo" src="${esc(s.logo)}" alt="شعار ${esc(s.name)}">` : ''}<h2><bdi>${esc(s.name)}</bdi></h2><div class="handle">@${esc(s.handle)}</div>${s.about ? `<p class="about">${esc(s.about)}</p>` : ''}</div>
+    <a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a></div>
+    <div class="grid">${s.products.map((p, i) => card(s, p, i)).join('')}</div>
+  </div></section>`).join('');
+  count();
+}
+const count = () => { document.getElementById('count').textContent = cart.reduce((a, b) => a + b.q, 0); save(); };
+
+function add(sid, i, el) {
+  const s = shops.find(x => x.id === sid), p = s.products[i], id = pid(sid, i), st = state(id);
+  if (!st.ok) return false;
+  if (st.left != null && inCart(id) >= st.left) { alertIn(el, `الكمية المتوفرة ${st.left} بس`); return false; }
+  const j = +(el.querySelector(`input[name="v-${id}"]:checked`)?.value || 0), v = p.v[j];
+  const opts = (p.o || []).map((g, k) => { const c = [...el.querySelectorAll(`input[data-g="${k}"]:checked`)].map(x => x.value); return c.length ? g.t + ': ' + c.join('، ') : ''; }).filter(Boolean);
+  const key = [sid, i, j, ...opts].join('|');
+  const ex = cart.find(x => x.key === key);
+  if (ex) ex.q++; else cart.push({ key, pid: id, sid, name: p.name, vt: v.t, p: v.p, opts, q: 1 });
+  count();
+  return true;
+}
+function alertIn(el, msg) { let n = el.querySelector('.stock'); if (!n) { n = document.createElement('div'); n.className = 'stock'; el.querySelector('.body').insertBefore(n, el.querySelector('.body button')); } n.textContent = msg; }
+
+const line = x => `${x.q} × ${x.name}${x.vt ? ' (' + x.vt + ')' : ''}${x.opts.length ? ' [' + x.opts.join(' / ') + ']' : ''} = ${omr(x.p * x.q)}`;
+const total = l => l.reduce((a, x) => a + x.p * x.q, 0);
+
+function drawCart() {
+  const b = document.getElementById('cartBody');
+  document.getElementById('ct').textContent = 'السلة';
+  if (!cart.length) { b.innerHTML = '<p>السلة فاضية. أضف منتجات من صفحة المحل.</p>'; return; }
+  b.innerHTML = shops.map(s => {
+    const l = cart.filter(x => x.sid === s.id); if (!l.length) return '';
+    return `<h3><bdi>${esc(s.name)}</bdi></h3>${l.map(x => `<div class="row"><span>${esc(x.name)}${x.vt ? `<small>${esc(x.vt)}</small>` : ''}${x.opts.map(o => `<small>${esc(o)}</small>`).join('')}</span><div class="qty"><button type="button" data-dec="${esc(x.key)}" aria-label="أنقص">−</button><b>${x.q}</b><button type="button" data-inc="${esc(x.key)}" aria-label="زد">+</button></div><span class="price">${omr(x.p * x.q)}</span></div>`).join('')}
+    <p><b>المجموع: ${omr(total(l))}</b></p>
+    <div class="acts"><button type="button" data-checkout="${s.id}">إتمام الطلب من ${esc(s.name)}</button></div>`;
+  }).join('<hr>');
+}
+
+// ---------- إتمام الطلب ----------
+function drawCheckout(sid) {
+  const s = shops.find(x => x.id === sid), l = cart.filter(x => x.sid === sid);
+  const num = conf(sid).transfer || 'يضاف قريبًا';
+  document.getElementById('ct').textContent = 'إتمام الطلب';
+  document.getElementById('cartBody').innerHTML = `
+  <form id="co" novalidate>
+    <div class="box"><b><bdi>${esc(s.name)}</bdi></b> · ${l.reduce((a, b) => a + b.q, 0)} منتج · <b>${omr(total(l))}</b></div>
+    <label class="f" for="cName">الاسم</label>
+    <input type="text" id="cName" autocomplete="name" required maxlength="60">
+    <label class="f" for="cPhone">رقم الهاتف</label>
+    <div class="tel"><span>+968</span><input type="tel" id="cPhone" inputmode="numeric" maxlength="8" placeholder="9XXXXXXX" required autocomplete="tel-national"></div>
+    <label class="f">طريقة الدفع</label>
+    <div class="pay">
+      <label><input type="radio" name="pay" value="transfer" checked><span>تحويل على رقم المحل وأرفع صورة الإيصال هنا</span></label>
+      <label><input type="radio" name="pay" value="instagram"><span>تحويل وأرسل الإيصال للمحل في انستقرام</span></label>
+    </div>
+    <div class="box">حوّل <b>${omr(total(l))}</b> على رقم المحل: <b class="num">${esc(num)}</b></div>
+    <div id="rWrap">
+      <label class="f" for="cReceipt">صورة إيصال الدفع</label>
+      <input type="file" id="cReceipt" accept="image/*" required>
+      <img id="rPrev" alt="" hidden>
+    </div>
+    <p class="err" id="coErr"></p>
+    <div class="acts"><button type="submit" id="coBtn">أرسل الطلب</button><button type="button" data-back="1">رجوع للسلة</button></div>
+  </form>`;
+  const f = document.getElementById('co');
+  const phone = document.getElementById('cPhone');
+  phone.addEventListener('input', () => { phone.value = phone.value.replace(/\D/g, '').slice(0, 8); });
+  f.querySelectorAll('input[name=pay]').forEach(r => r.addEventListener('change', () => {
+    document.getElementById('rWrap').hidden = f.pay.value !== 'transfer';
+  }));
+  const rIn = document.getElementById('cReceipt');
+  rIn.addEventListener('change', () => {
+    const file = rIn.files[0], img = document.getElementById('rPrev');
+    if (file) { img.src = URL.createObjectURL(file); img.hidden = false; } else img.hidden = true;
+  });
+  f.addEventListener('submit', e => { e.preventDefault(); submitOrder(sid, f); });
+}
+
+// تصغير صورة الإيصال عشان تنحفظ في Firestore (أقل من 700KB)
+function compress(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      let w = img.width, h = img.height, max = 1100;
+      if (Math.max(w, h) > max) { const r = max / Math.max(w, h); w = Math.round(w * r); h = Math.round(h * r); }
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      let q = 0.7, out = c.toDataURL('image/jpeg', q);
+      while (out.length > 700000 && q > 0.2) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+      if (out.length > 700000) { c.width = w / 2; c.height = h / 2; c.getContext('2d').drawImage(img, 0, 0, w / 2, h / 2); out = c.toDataURL('image/jpeg', 0.6); }
+      URL.revokeObjectURL(img.src); res(out);
+    };
+    img.onerror = () => rej(new Error('img'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+const orderNo = () => {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${p(d.getDate())}${p(d.getMonth() + 1)}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+};
+
+async function submitOrder(sid, f) {
+  const err = document.getElementById('coErr'), btn = document.getElementById('coBtn');
+  const name = f.cName.value.trim(), ph = f.cPhone.value.trim(), pay = f.pay.value;
+  const file = f.cReceipt.files[0];
+  if (!name) return err.textContent = 'اكتب اسمك';
+  if (!/^\d{8}$/.test(ph)) return err.textContent = 'رقم الهاتف لازم 8 أرقام';
+  if (pay === 'transfer' && !file) return err.textContent = 'ارفع صورة إيصال الدفع';
+  if (pay === 'transfer' && !db) return err.textContent = 'رفع الإيصال يشتغل بعد ربط الموقع بقاعدة البيانات. اختار إرسال الإيصال في انستقرام.';
+  err.textContent = ''; btn.disabled = true; btn.textContent = 'جاري الإرسال...';
+  const l = cart.filter(x => x.sid === sid);
+  const order = {
+    no: orderNo(), shop: sid, name, phone: '+968' + ph, pay,
+    items: l.map(x => ({ name: x.name, vt: x.vt, opts: x.opts, q: x.q, p: x.p })),
+    total: Math.round(total(l) * 1000) / 1000, status: 'new'
+  };
+  try {
+    if (db) {
+      order.receipt = pay === 'transfer' ? await compress(file) : null;
+      await fs.runTransaction(db, async t => {
+        // تنقيص الكمية للمنتجات اللي لها كمية محددة
+        const need = {};
+        l.forEach(x => need[x.pid] = (need[x.pid] || 0) + x.q);
+        const refs = Object.keys(need).map(id => [id, fs.doc(db, 'stock', id)]);
+        const snaps = [];
+        for (const [id, r] of refs) snaps.push([id, r, await t.get(r)]);
+        for (const [id, r, sn] of snaps) {
+          const d = sn.exists() ? sn.data() : null;
+          if (d && (d.available === false || d.soldOut)) throw new Error('غير متوفر: ' + shops.find(s => s.id === sid).products[+id.split('-')[1]].name);
+          if (d && d.limit) {
+            if ((d.qty ?? 0) < need[id]) throw new Error('الكمية ما تكفي: ' + shops.find(s => s.id === sid).products[+id.split('-')[1]].name);
+            t.update(r, { qty: d.qty - need[id] });
+          }
+        }
+        t.set(fs.doc(fs.collection(db, 'orders')), { ...order, createdAt: fs.serverTimestamp() });
+      });
+    }
+    await notifySeller(order);
+    cart = cart.filter(x => x.sid !== sid); count();
+    showInvoice(order, new Date());
+  } catch (e) {
+    console.error(e);
+    err.textContent = e.message && !/permission|network|firebase/i.test(e.message) ? e.message : 'ما قدرنا نرسل الطلب، حاول مرة ثانية.';
+    btn.disabled = false; btn.textContent = 'أرسل الطلب';
+  }
+}
+
+function invoiceText(o, when) {
+  const s = shops.find(x => x.id === o.shop);
+  return `فاتورة ${SITE}\nرقم الطلب: ${o.no}\nالتاريخ: ${when.toLocaleString('ar-OM')}\nالمحل: ${s.name}\nالاسم: ${o.name}\nالهاتف: ${o.phone}\n` +
+    o.items.map(x => '- ' + line(x)).join('\n') +
+    `\nالمجموع: ${omr(o.total)}\nالدفع: ${o.pay === 'transfer' ? 'تحويل، الإيصال مرفوع في الموقع' : 'تحويل، الإيصال يرسل في انستقرام'}`;
+}
+
+// إيميل للبائع عن طريق EmailJS
+async function notifySeller(o) {
+  const to = conf(o.shop).email;
+  if (!emailReady || !validEmail(to)) return;
+  try {
+    const { default: emailjs } = await import('https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/+esm');
+    await emailjs.send(EMAILJS.serviceId, EMAILJS.templateId, {
+      to_email: to, shop_name: shops.find(s => s.id === o.shop).name, order_no: o.no,
+      invoice: invoiceText(o, new Date()), site_name: SITE
+    }, { publicKey: EMAILJS.publicKey });
+  } catch (e) { console.warn('email', e); }
+}
+
+function showInvoice(o, when) {
+  const s = shops.find(x => x.id === o.shop);
+  document.getElementById('ct').textContent = 'فاتورة الطلب';
+  const txt = invoiceText(o, when);
+  document.getElementById('cartBody').innerHTML = `
+  <div class="inv">
+    <p><span class="badge">انرسل الطلب</span></p>
+    <h3>${SITE}</h3>
+    <p>رقم الطلب: <b dir="ltr">${esc(o.no)}</b><br>التاريخ: ${esc(when.toLocaleString('ar-OM'))}<br>المحل: <bdi>${esc(s.name)}</bdi><br>الاسم: ${esc(o.name)}<br>الهاتف: <bdi>${esc(o.phone)}</bdi></p>
+    <table><thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th></tr></thead><tbody>
+    ${o.items.map(x => `<tr><td>${esc(x.name)}${x.vt ? ' (' + esc(x.vt) + ')' : ''}${x.opts.length ? '<br><small>' + esc(x.opts.join(' / ')) + '</small>' : ''}</td><td>${x.q}</td><td>${omr(x.p * x.q)}</td></tr>`).join('')}
+    </tbody></table>
+    <p><b>المجموع: ${omr(o.total)}</b></p>
+    <p>${o.pay === 'transfer' ? 'الدفع: تحويل، والإيصال وصل للمحل.' : 'الدفع: تحويل. ارسل صورة الإيصال وهذي الفاتورة للمحل في انستقرام.'}</p>
+    <div class="acts noprint">
+      <button type="button" id="invPrint">احفظ الفاتورة</button>
+      <button type="button" id="invCopy">انسخ الفاتورة</button>
+      ${o.pay === 'instagram' ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">افتح حساب المحل</a>` : ''}
+    </div>
+    <p class="note noprint" id="invNote">احفظ رقم الطلب، المحل يتواصل معك على رقمك.</p>
+  </div>`;
+  document.getElementById('invPrint').onclick = () => window.print();
+  document.getElementById('invCopy').onclick = () => navigator.clipboard.writeText(txt)
+    .then(() => document.getElementById('invNote').textContent = 'انسخت الفاتورة.')
+    .catch(() => document.getElementById('invNote').textContent = 'ما قدرنا ننسخ، صوّر الشاشة بدالها.');
+}
+
+// ---------- الأزرار ----------
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset;
+  if (d.add) { const [sid, i] = d.add.split(':'); if (add(sid, +i, t.closest('.card'))) { t.textContent = 'انضاف ✓'; setTimeout(() => t.textContent = 'أضف للسلة', 1200); } }
+  if (d.inc || d.dec) {
+    const x = cart.find(c => c.key === (d.inc || d.dec));
+    if (x) {
+      if (d.inc) { const st = state(x.pid); if (st.left != null && inCart(x.pid) >= st.left) return; x.q++; }
+      else { x.q--; if (x.q < 1) cart = cart.filter(c => c !== x); }
+    }
+    count(); drawCart();
+  }
+  if (d.checkout) drawCheckout(d.checkout);
+  if (d.back) drawCart();
+});
+const dlg = document.getElementById('cart');
+document.getElementById('cartBtn').onclick = () => { drawCart(); dlg.showModal(); };
+document.getElementById('closeCart').onclick = () => dlg.close();
+
+render();
+initFirebase().catch(e => console.warn('firebase', e));

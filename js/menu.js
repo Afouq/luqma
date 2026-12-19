@@ -1,0 +1,21 @@
+// المنتجات والأسعار كما في منيو كل محل
+// v = الأحجام/الأنواع {t: الاسم, p: السعر بالريال, l: السعر كما في المنيو}، o = خيارات بدون سعر
+export const shops = [
+ {id:'cookiezu',name:'cookiezu',handle:'cookiezu_',url:'https://www.instagram.com/cookiezu_/',color:'#e4572e',products:[
+  {name:'كوكيز بايتس',note:'20 حبه + صوص شوكولاته',img:'img/bites.jpg',v:[{t:'',p:3,l:'3 ريال'}]},
+  {name:'كوكيز سكوب',img:'img/scoop.jpg',v:[{t:'',p:1,l:'1 ريال'}]},
+  {name:'كلاسيك كوكيز',img:'img/classic.jpg',v:[{t:'للحبه',p:0.5,l:'0.500'},{t:'بوكس ١٢ حبه',p:5,l:'5 ريال'}]},
+  {name:'سينابون',img:'img/cinna.jpg',v:[{t:'للقطعة',p:0.8,l:'0.800'}]}
+ ]},
+ {id:'rudsfork',name:'ruds fork',handle:'ruds_fork',url:'https://www.instagram.com/ruds_fork/',logo:'img/rudlogo.jpg',about:'ورق عنب بطرق مختلفة',color:'#2a9d8f',products:[
+  {name:'باني بوري ورق عنب',img:'img/panipuri.jpg',v:[{t:'الحجم الصغير',p:1.5,l:'1.500'},{t:'الحجم الكبير',p:3,l:'3 ريالات'}],
+   o:[{t:'اختياراتك',i:['ورق عنب','رمان','بطاطس عمان','باني بوري','صوص']},{t:'الصوص',i:['صوص بطاطس عمان','الصوص الاخضر']}]},
+  {name:'ورق عنب',img:'img/warak.jpg',v:[{t:'صغير',p:1.2,l:'1.200'},{t:'كبير',p:2.4,l:'2.400'}]},
+  {name:'فتة ورق عنب',img:'img/fatteh.jpg',v:[{t:'الحجم الكبير بصوص',p:1.2,l:'1.200'},{t:'الحجم الكبير بدون صوص',p:1,l:'1'},{t:'الحجم الصغير بصوص',p:0.8,l:'800'},{t:'الحجم الصغير بدون صوص',p:0.6,l:'600'}]},
+  {name:'ورق عنب بالصوص',img:'img/waraksauce.jpg',v:[{t:'بصوص بطاطس عمان',p:1.2,l:'1.200'},{t:'بالصوص الاخضر',p:1.2,l:'1.200'}]}
+ ]}
+];
+// رقم ثابت لكل منتج يُستخدم في المخزون
+export const pid = (shopId, i) => shopId + '-' + i;
+export const omr = n => Number(n).toFixed(3) + ' ر.ع';
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

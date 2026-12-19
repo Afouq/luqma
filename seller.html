@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة البائع · لقمه هنيه</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff8e6,#17120c);--ink:light-dark(#1d1a16,#f6efe2);--soft:light-dark(#5b5246,#c9bda9);--sun:light-dark(#ffd23f,#3a2c08);--tom:#e4572e;--card:light-dark(#fff,#221b13);--line:light-dark(#e9dcc0,#3b3124)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Tajawal,Tahoma,sans-serif}
+nav{background:var(--sun);border-bottom:2px solid var(--ink)}
+nav div{max-width:1100px;margin:auto;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 16px}
+nav b{font:28px/1 Lalezar,Tajawal,sans-serif;margin-inline-end:auto}
+main{max-width:1100px;margin:auto;padding:20px 16px 60px}
+h1,h2{font-family:Lalezar,Tajawal,sans-serif;font-weight:400;line-height:1.1;margin:0 0 12px}
+h1{font-size:40px}h2{font-size:30px;margin-top:28px}
+section,.panel{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:16px;margin-bottom:16px}
+label{display:block;font-weight:700;margin:10px 0 4px}
+input[type=email],input[type=password],input[type=text],input[type=number],select{width:100%;min-height:46px;font:16px Tajawal,sans-serif;padding:8px 12px;border:2px solid var(--ink);border-radius:12px;background:var(--bg);color:var(--ink)}
+button{min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:700 16px Tajawal,sans-serif;cursor:pointer}
+button.alt{background:transparent;color:var(--ink)}
+button.red{background:var(--tom);border-color:var(--tom);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--tom);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button[aria-pressed=true]{background:var(--tom);border-color:var(--tom);color:#fff}
+.warn{background:light-dark(#fff1d6,#3a2a08);border:2px solid var(--tom);border-radius:12px;padding:10px 12px;font-weight:700}
+.ok{color:#2a9d8f;font-weight:700}
+.msg{min-height:1.5em;font-weight:700}
+.prod{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+.prod img{width:64px;height:64px;object-fit:cover;border-radius:50%}
+.prod h3{margin:0 0 6px;font-size:18px}
+.sw{display:inline-flex;align-items:center;gap:8px;font-weight:700;margin:4px 12px 4px 0}
+.sw input{width:22px;height:22px;accent-color:var(--tom)}
+.qty{width:110px!important;display:inline-block}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:14px;font-weight:700;background:var(--sun)}
+.tag.off{background:var(--tom);color:#fff}
+.order{border-top:1px solid var(--line);padding:12px 0}
+.order img{max-width:120px;border-radius:10px;cursor:zoom-in;display:block;margin-top:6px}
+.order ul{margin:6px 0;padding-inline-start:20px}
+dialog{border:2px solid var(--ink);border-radius:18px;background:var(--bg);color:var(--ink);max-width:min(700px,94vw)}
+dialog img{max-width:100%;display:block}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<nav><div><b>لقمه هنيه · لوحة البائع</b><span id="who"></span><button class="alt" id="out" hidden type="button">خروج</button></div></nav>
+<main>
+  <p class="warn" id="notReady" hidden>اللوحة تشتغل بعد ما تتعبى إعدادات Firebase في js/config.js (الخطوات في SETUP.md).</p>
+
+  <section id="login" hidden>
+    <h1>دخول البائع</h1>
+    <form id="lf">
+      <label for="le">الإيميل</label><input type="email" id="le" autocomplete="email" required>
+      <label for="lp">كلمة المرور</label><input type="password" id="lp" autocomplete="current-password" required minlength="6">
+      <p class="msg" id="lmsg"></p>
+      <div class="row"><button type="submit">دخول</button><button type="button" class="alt" id="signup">أول مرة؟ سوّي حساب</button><button type="button" class="alt" id="forgot">نسيت كلمة المرور</button></div>
+    </form>
+  </section>
+
+  <section id="noRole" hidden><p>حسابك ما مربوط بأي محل للحين. اطلب من المسؤولة تضيف إيميلك من لوحتها.</p></section>
+
+  <div id="dash" hidden>
+    <div class="tabs" id="shopTabs"></div>
+
+    <h2>بيانات المحل</h2>
+    <section>
+      <p class="warn" id="emailWarn" hidden>إيميل الطلبات الحالي مو إيميل حقيقي، فالطلبات ما بتوصلك بالإيميل. غيّره لإيميلك، والطلبات تظهر لك تحت في كل الأحوال.</p>
+      <form id="sf">
+        <label for="se">الإيميل اللي توصله الطلبات</label><input type="email" id="se" required>
+        <label for="st">رقم التحويل اللي يشوفه الزبون</label><input type="text" id="st" inputmode="numeric" required maxlength="19">
+        <p class="msg" id="smsg"></p>
+        <button type="submit">احفظ</button>
+      </form>
+    </section>
+
+    <h2>المنتجات اليوم</h2>
+    <section id="prods"></section>
+
+    <h2>الطلبات</h2>
+    <section id="orders"><p>ما في طلبات للحين.</p></section>
+
+    <div id="adminBox" hidden>
+      <h2>البائعين</h2>
+      <section>
+        <p>أضيفي إيميل البائع اللي يدخل فيه، واختاري محله.</p>
+        <form id="rf" class="row">
+          <input type="email" id="re" placeholder="إيميل البائع" required style="flex:2 1 220px">
+          <select id="rs" style="flex:1 1 140px"></select>
+          <button type="submit">أضف</button>
+        </form>
+        <p class="msg" id="rmsg"></p>
+        <div id="roles"></div>
+      </section>
+    </div>
+  </div>
+</main>
+<dialog id="big"><img id="bigImg" alt="إيصال الدفع"><div class="row" style="padding:10px"><button type="button" id="bigClose">إغلاق</button></div></dialog>
+<script type="module" src="js/seller.js"></script>
+</body>
+</html>

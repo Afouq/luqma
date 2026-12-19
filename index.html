@@ -3,8 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>نافذة المحلين</title>
-<meta name="claude:search" content="متجر إلكتروني عربي بسيط يعرض منتجات محلين صغيرين في قسمين، كوكيز وأطباق ورق عنب، لكل منتج بطاقة فيها صورة وسعر وخيارات حجم وزر إضافة للسلة. السلة تجهز رسالة طلب جاهزة للنسخ وتفتح حساب المحل في انستقرام لإرسال الطلب. واجهة صفراء دافئة مع رسم لواجهة محل بمظلتين.">
+<title>لقمه هنيه</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -75,15 +74,38 @@ pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);bor
 footer{background:var(--ink);color:var(--bg)}
 footer p{margin:0}
 @media(prefers-reduced-motion:no-preference){.card{transition:transform .15s}.card:not(.ph):hover{transform:translateY(-3px)}}
+
+.opts{display:flex;flex-direction:column;gap:6px;margin:4px 0}
+form label.f{display:block;font-weight:700;margin:12px 0 4px}
+form input[type=text],form input[type=tel]{width:100%;min-height:46px;font:16px Tajawal,sans-serif;padding:8px 12px;border:2px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink)}
+.tel{display:flex;direction:ltr;gap:0}
+.tel span{display:grid;place-items:center;padding:0 12px;border:2px solid var(--ink);border-inline-end:0;border-radius:12px 0 0 12px;background:var(--sun);font-weight:700}
+.tel input{border-radius:0 12px 12px 0!important;letter-spacing:2px}
+.pay{display:grid;gap:8px;margin-top:4px}
+.pay label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:2px solid var(--line);border-radius:12px;cursor:pointer}
+.pay label:has(input:checked){border-color:var(--ink);background:var(--sun)}
+.pay input{margin-top:5px;accent-color:var(--tom);width:18px;height:18px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.box b.num{font-size:20px;direction:ltr;unicode-bidi:isolate}
+.err{color:#c0392b;font-weight:700;min-height:1.4em;margin:8px 0}
+#rPrev{max-width:160px;border-radius:10px;margin-top:8px;display:block}
+.inv h3{margin:0 0 4px}
+.inv table{width:100%;border-collapse:collapse;font-size:15px}
+.inv td,.inv th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:start}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:700}
+.stock{font-size:14px;font-weight:700;color:var(--tom)}
+.card.off{opacity:.55}
+.card.off button{background:var(--line);color:var(--soft);border-color:var(--line);cursor:not-allowed}
+@media print{nav,header,main,#how,footer,.dh button,.acts,.noprint{display:none!important}dialog{position:static;border:0;width:100%}dialog::backdrop{display:none}}
 </style>
 </head>
 <body>
-<nav><div class="wrap"><b>نافذة المحلين</b><a href="#cookiezu" dir="ltr">cookiezu</a><a href="#rudsfork" dir="ltr">ruds fork</a><button id="cartBtn" type="button">السلة (<span id="count">0</span>)</button></div></nav>
+<nav><div class="wrap"><b>لقمه هنيه</b><a href="#cookiezu" dir="ltr">cookiezu</a><a href="#rudsfork" dir="ltr">ruds fork</a><button id="cartBtn" type="button">السلة (<span id="count">0</span>)</button></div></nav>
 
 <header class="band"><div class="wrap">
   <div>
-    <h1>منتجات محلين في مكان واحد</h1>
-    <p>كوكيز وحلا من cookiezu، وورق عنب وباني بوري من ruds fork. اختار اللي يعجبك وحطه في السلة، ونجهز لك رسالة الطلب. ترسلها للمحل في انستقرام وهم يتواصلون معك للتوصيل والدفع.</p>
+    <h1>لقمه هنيه</h1>
+    <p>كوكيز وحلا من cookiezu، وورق عنب وباني بوري من ruds fork. اختار اللي يعجبك وحطه في السلة، حوّل المبلغ للمحل وارفع صورة الإيصال، وتوصلك فاتورة طلبك.</p>
     <div class="cta"><a href="#cookiezu">تصفح المنتجات</a><a href="#how">كيف أطلب؟</a></div>
   </div>
   <svg class="hero" viewBox="0 0 520 380" role="img" aria-label="رسم لواجهة محلين متجاورين بمظلات ملونة">
@@ -119,93 +141,16 @@ footer p{margin:0}
 
 <section id="how" class="band shop"><div class="wrap">
   <h2>كيف أطلب؟</h2>
-  <p>اختار الحجم والخيارات، اضغط «أضف للسلة»، افتح السلة، انسخ رسالة الطلب، وارسلها للمحل في رسائل انستقرام. المحل يأكد معك السعر والتوصيل وطريقة الدفع.</p>
+  <p>اختار الحجم والخيارات واضغط «أضف للسلة». افتح السلة واضغط «إتمام الطلب» عند كل محل، واكتب اسمك ورقم هاتفك. حوّل المبلغ على رقم المحل وارفع صورة الإيصال، أو ارسل الإيصال للمحل في انستقرام. بعدها تطلع لك فاتورة الطلب، وتوصل نسخة منها للمحل.</p>
 </div></section>
 
-<footer class="band"><div class="wrap"><p>نافذة المحلين · الطلب والدفع يتم مباشرة مع كل محل.</p></div></footer>
+<footer class="band"><div class="wrap"><p>لقمه هنيه · cookiezu و ruds fork · <a href="seller.html" style="color:inherit">دخول البائع</a></p></div></footer>
 
 <dialog id="cart" aria-labelledby="ct">
   <div class="dh"><h2 id="ct">السلة</h2><button class="close" id="closeCart" type="button" aria-label="إغلاق">×</button></div>
   <div class="dx" id="cartBody"></div>
 </dialog>
 
-<script>
-{
-const shops=[
- {id:'cookiezu',name:'cookiezu',handle:'cookiezu_',url:'https://www.instagram.com/cookiezu_/',color:'#e4572e',products:[
-  {name:'كوكيز بايتس',note:'20 حبه + صوص شوكولاته',img:'img/bites.jpg',v:[{t:'',p:3,l:'3 ريال'}]},
-  {name:'كوكيز سكوب',img:'img/scoop.jpg',v:[{t:'',p:1,l:'1 ريال'}]},
-  {name:'كلاسيك كوكيز',img:'img/classic.jpg',v:[{t:'للحبه',p:0.5,l:'0.500'},{t:'بوكس ١٢ حبه',p:5,l:'5 ريال'}]},
-  {name:'سينابون',img:'img/cinna.jpg',v:[{t:'للقطعة',p:0.8,l:'0.800'}]}
- ]},
- {id:'rudsfork',name:'ruds fork',handle:'ruds_fork',url:'https://www.instagram.com/ruds_fork/',logo:'img/rudlogo.jpg',about:'ورق عنب بطرق مختلفة',color:'#2a9d8f',products:[
-  {name:'باني بوري ورق عنب',img:'img/panipuri.jpg',v:[{t:'الحجم الصغير',p:1.5,l:'1.500'},{t:'الحجم الكبير',p:3,l:'3 ريالات'}],
-   o:[{t:'اختياراتك',i:['ورق عنب','رمان','بطاطس عمان','باني بوري','صوص']},{t:'الصوص',i:['صوص بطاطس عمان','الصوص الاخضر']}]},
-  {name:'ورق عنب',img:'img/warak.jpg',v:[{t:'صغير',p:1.2,l:'1.200'},{t:'كبير',p:2.4,l:'2.400'}]},
-  {name:'فتة ورق عنب',img:'img/fatteh.jpg',v:[{t:'الحجم الكبير بصوص',p:1.2,l:'1.200'},{t:'الحجم الكبير بدون صوص',p:1,l:'1'},{t:'الحجم الصغير بصوص',p:0.8,l:'800'},{t:'الحجم الصغير بدون صوص',p:0.6,l:'600'}]},
-  {name:'ورق عنب بالصوص',img:'img/waraksauce.jpg',v:[{t:'بصوص بطاطس عمان',p:1.2,l:'1.200'},{t:'بالصوص الاخضر',p:1.2,l:'1.200'}]}
- ]}
-];
-// كل منتج: name, img, v = الأحجام/الأنواع {t: الاسم, p: السعر بالريال للسلة, l: السعر كما في المنيو}, o = خيارات إضافية بدون سعر
-
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const omr=n=>n.toFixed(3)+' ر.ع';
-const pid=(s,i)=>s.id+'-'+i;
-
-let cart=[];
-try{cart=JSON.parse(localStorage.getItem('nafitha-cart2')||'[]')}catch(e){}
-if(!Array.isArray(cart))cart=[];
-const hot=window.claude?.hot;
-hot?.snapshot(()=>({cart}));
-
-const card=(s,p,i)=>{const id=pid(s,i);return `<article class="card" data-p="${id}"><div class="pic"><img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy"></div><div class="body"><h3>${esc(p.name)}</h3>${p.note?`<div>${esc(p.note)}</div>`:''}
- ${p.v.length>1?`<div class="opts"><div>${p.v.map((v,j)=>`<label><input type="radio" name="v-${id}" id="v-${id}-${j}" value="${j}" ${j?'':'checked'}>${esc(v.t)} = <b>${esc(v.l)}</b></label>`).join('')}</div></div>`:`<div class="price">${esc(p.v[0].l)}${p.v[0].t?' '+esc(p.v[0].t):''}</div>`}
- ${(p.o||[]).map((g,k)=>`<div class="opts"><b>${esc(g.t)}</b><div>${g.i.map((x,m)=>`<label><input type="checkbox" id="o-${id}-${k}-${m}" data-g="${k}" value="${esc(x)}">${esc(x)}</label>`).join('')}</div></div>`).join('')}
- <button type="button" data-add="${s.id}:${i}">أضف للسلة</button></div></article>`};
-
-function render(){
-  document.getElementById('shops').innerHTML=shops.map(s=>`
-  <section class="band shop" id="${s.id}"><div class="wrap">
-    <div class="shophead"><div>${s.logo?`<img class="logo" src="${esc(s.logo)}" alt="شعار ${esc(s.name)}">`:''}<h2><bdi>${esc(s.name)}</bdi></h2><div class="handle">@${esc(s.handle)}</div>${s.about?`<p class="about">${esc(s.about)}</p>`:''}</div>
-    <a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a></div>
-    <div class="grid">${s.products.map((p,i)=>card(s,p,i)).join('')}</div>
-  </div></section>`).join('');
-  count();
-}
-const count=()=>{document.getElementById('count').textContent=cart.reduce((a,b)=>a+b.q,0);try{localStorage.setItem('nafitha-cart2',JSON.stringify(cart))}catch(e){}};
-function add(sid,i,el){
-  const s=shops.find(x=>x.id===sid),p=s.products[i],id=pid(s,i);
-  const j=+(el.querySelector(`input[name="v-${id}"]:checked`)?.value||0),v=p.v[j];
-  const opts=(p.o||[]).map((g,k)=>{const c=[...el.querySelectorAll(`input[data-g="${k}"]:checked`)].map(x=>x.value);return c.length?g.t+': '+c.join('، '):''}).filter(Boolean);
-  const key=[sid,i,j,...opts].join('|');
-  const ex=cart.find(x=>x.key===key);
-  if(ex)ex.q++;else cart.push({key,sid,name:p.name,vt:v.t,p:v.p,opts,q:1});
-  count();
-}
-const line=x=>`- ${x.q} × ${x.name}${x.vt?' ('+x.vt+')':''}${x.opts.length?' ['+x.opts.join(' / ')+']':''} = ${omr(x.p*x.q)}`;
-const msg=l=>`السلام عليكم، أبغى أطلب:\n${l.map(line).join('\n')}\nالمجموع: ${omr(l.reduce((a,x)=>a+x.p*x.q,0))}\nشكرًا`;
-function drawCart(){
-  const b=document.getElementById('cartBody');
-  if(!cart.length){b.innerHTML='<p>السلة فاضية. أضف منتجات من صفحة المحل.</p>';return}
-  b.innerHTML=shops.map(s=>{const l=cart.filter(x=>x.sid===s.id);if(!l.length)return'';
-    return `<h3><bdi>${esc(s.name)}</bdi></h3>${l.map(x=>`<div class="row"><span>${esc(x.name)}${x.vt?`<small>${esc(x.vt)}</small>`:''}${x.opts.map(o=>`<small>${esc(o)}</small>`).join('')}</span><div class="qty"><button type="button" data-dec="${esc(x.key)}" aria-label="أنقص">−</button><b>${x.q}</b><button type="button" data-inc="${esc(x.key)}" aria-label="زد">+</button></div><span class="price">${omr(x.p*x.q)}</span></div>`).join('')}
-    <pre id="m-${s.id}">${esc(msg(l))}</pre>
-    <div class="acts"><button type="button" data-copy="${s.id}">انسخ رسالة الطلب</button><a class="ig" href="${s.url}" target="_blank" rel="noopener">افتح حساب المحل</a></div><p class="note" id="n-${s.id}"></p>`}).join('');
-}
-document.addEventListener('click',e=>{
-  const t=e.target.closest('button');if(!t)return;
-  const d=t.dataset;
-  if(d.add){const [sid,i]=d.add.split(':');add(sid,+i,t.closest('.card'));t.textContent='انضاف ✓';setTimeout(()=>t.textContent='أضف للسلة',1200)}
-  if(d.inc||d.dec){const x=cart.find(c=>c.key===(d.inc||d.dec));if(x){x.q+=d.inc?1:-1;if(x.q<1)cart=cart.filter(c=>c!==x)}count();drawCart()}
-  if(d.copy){const txt=document.getElementById('m-'+d.copy).textContent,n=document.getElementById('n-'+d.copy);
-    navigator.clipboard.writeText(txt).then(()=>n.textContent='انسخت. الصقها في رسائل المحل في انستقرام.').catch(()=>n.textContent='ما قدرنا ننسخ، حدد النص وانسخه يدويًا.')}
-});
-const dlg=document.getElementById('cart');
-document.getElementById('cartBtn').onclick=()=>{drawCart();dlg.showModal()};
-document.getElementById('closeCart').onclick=()=>dlg.close();
-const start=d=>{if(Array.isArray(d?.cart))cart=d.cart;render()};
-hot?.ready?hot.ready(start):start(hot?.data??{});
-}
-</script>
+<script type="module" src="js/store.js"></script>
 </body>
 </html>

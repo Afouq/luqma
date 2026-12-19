@@ -1,0 +1,68 @@
+rules_version = '2';
+// قواعد قاعدة بيانات لقمه هنيه
+// غيّري ADMIN_EMAIL لإيميلك (نفس اللي في js/config.js)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.email in ['ضعي_ايميلك@example.com']; }
+    function roleDoc() { return /databases/$(database)/documents/roles/$(request.auth.token.email); }
+    function canManage(shop) {
+      return isAdmin() || (signedIn() && exists(roleDoc()) && get(roleDoc()).data.shop == shop);
+    }
+    function validShop(s) { return s in ['cookiezu', 'rudsfork']; }
+
+    // ربط إيميل البائع بمحله: المسؤولة بس تضيف وتحذف
+    match /roles/{email} {
+      allow read: if isAdmin() || (signedIn() && request.auth.token.email == email);
+      allow write: if isAdmin() && validShop(request.resource.data.shop);
+      allow delete: if isAdmin();
+    }
+
+    // بيانات المحل (إيميل الطلبات ورقم التحويل): الكل يقرأ، البائع يعدل محله
+    match /shops/{shop} {
+      allow read: if true;
+      allow write: if validShop(shop) && canManage(shop)
+        && request.resource.data.keys().hasOnly(['email', 'transfer'])
+        && request.resource.data.email is string && request.resource.data.email.size() < 100
+        && request.resource.data.transfer is string && request.resource.data.transfer.size() < 20;
+    }
+
+    // توفر المنتجات والكميات
+    match /stock/{id} {
+      allow read: if true;
+      allow create: if validShop(request.resource.data.shop) && canManage(request.resource.data.shop);
+      allow update: if
+        (canManage(resource.data.shop) && request.resource.data.shop == resource.data.shop)
+        // الزبون عند الطلب: ينقص الكمية بس
+        || (resource.data.limit == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qty'])
+            && request.resource.data.qty is int
+            && request.resource.data.qty >= 0
+            && request.resource.data.qty < resource.data.qty
+            && resource.data.qty - request.resource.data.qty <= 50);
+      allow delete: if isAdmin();
+    }
+
+    // الطلبات: أي زبون ينشئ طلب، والبائع يشوف طلبات محله بس
+    match /orders/{id} {
+      allow create: if
+        request.resource.data.keys().hasOnly(['no','shop','name','phone','pay','items','total','status','receipt','createdAt'])
+        && validShop(request.resource.data.shop)
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+        && request.resource.data.phone is string
+        && request.resource.data.phone.matches('^[+]968[0-9]{8}$')
+        && request.resource.data.pay in ['transfer', 'instagram']
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 40
+        && request.resource.data.total is number
+        && request.resource.data.status == 'new'
+        && request.resource.data.createdAt == request.time
+        && (request.resource.data.pay == 'instagram' || request.resource.data.receipt is string)
+        && (request.resource.data.receipt == null || request.resource.data.receipt.size() < 900000);
+      allow read: if canManage(resource.data.shop);
+      allow delete: if isAdmin();
+    }
+  }
+}
