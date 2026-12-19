@@ -10,14 +10,14 @@
 5. من **Project settings** (الترس) > **Your apps** اضغطي أيقونة الويب `</>`، سمّي التطبيق `luqma`، وانسخي قيم `apiKey` و `authDomain` و `projectId` و `appId`.
 6. من **Authentication > Settings > Authorized domains** اضغطي **Add domain** واكتبي `afouq.github.io`.
 
-## 2. EmailJS (إيميل الطلب للبائع)
+## 2. EmailJS (إيميل الطلب للبائع، وإيميل تأكيد للزبون)
 1. سوي حساب مجاني في https://www.emailjs.com
 2. **Email Services > Add New Service** واختاري Gmail واربطي إيميلك. انسخي **Service ID**.
 3. **Email Templates > Create New Template**:
    - To Email: `{{to_email}}`
-   - Subject: `طلب جديد {{order_no}} - {{site_name}}`
+   - Subject: `{{subject}}`
    - Content: `{{invoice}}`
-   احفظيه وانسخي **Template ID**.
+   احفظيه وانسخي **Template ID**. نفس القالب يروح للبائع وللزبون.
 4. من **Account > General** انسخي **Public Key**.
 
 ## 3. عبّي الإعدادات
@@ -32,4 +32,5 @@
 ## ملاحظات
 - إيميل الطلبات المبدئي `J@.com` ورقم التحويل `00000000` لين كل بائع يغيرها. ما دام الإيميل `J@.com` ما توصل إيميلات، والطلبات تظهر في لوحة البائع.
 - صورة الإيصال تتصغر وتنحفظ مع الطلب في Firestore (بدون Storage لأنه يحتاج خطة مدفوعة).
-- الزبون ما يكتب إيميل، ففاتورته تطلع له بعد الطلب، ويقدر يحفظها أو ينسخها.
+- الزبون يكتب إيميله، ويوصله تأكيد الطلب مع الفاتورة، وتطلع له الفاتورة في الموقع بعد الطلب.
+- خطة EmailJS المجانية فيها 200 إيميل في الشهر، وكل طلب يرسل إيميلين (للبائع وللزبون)، يعني تقريبًا 100 طلب في الشهر.

@@ -119,7 +119,7 @@ function openShop(sid) {
     list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     $('orders').innerHTML = list.length ? list.map(o => `<div class="order">
       <b>طلب <span dir="ltr">${esc(o.no)}</span></b> · ${o.createdAt ? esc(new Date(o.createdAt.seconds * 1000).toLocaleString('ar-OM')) : ''}<br>
-      ${esc(o.name)} · <a href="tel:${esc(o.phone)}" dir="ltr">${esc(o.phone)}</a>
+      ${esc(o.name)} · <a href="tel:${esc(o.phone)}" dir="ltr">${esc(o.phone)}</a>${o.email ? ` · <span dir="ltr">${esc(o.email)}</span>` : ''}
       <ul>${(o.items || []).map(x => `<li>${x.q} × ${esc(x.name)}${x.vt ? ' (' + esc(x.vt) + ')' : ''}${x.opts?.length ? ' [' + esc(x.opts.join(' / ')) + ']' : ''} = ${omr(x.p * x.q)}</li>`).join('')}</ul>
       <b>المجموع: ${omr(o.total)}</b> · ${o.pay === 'transfer' ? 'الإيصال مرفوع' : 'الإيصال في انستقرام'}
       ${o.receipt ? `<img src="${o.receipt}" alt="إيصال الدفع" data-big="1">` : ''}

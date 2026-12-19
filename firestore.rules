@@ -47,7 +47,9 @@ service cloud.firestore {
     // الطلبات: أي زبون ينشئ طلب، والبائع يشوف طلبات محله بس
     match /orders/{id} {
       allow create: if
-        request.resource.data.keys().hasOnly(['no','shop','name','phone','pay','items','total','status','receipt','createdAt'])
+        request.resource.data.keys().hasOnly(['no','shop','name','email','phone','pay','items','total','status','receipt','createdAt'])
+        && request.resource.data.email is string && request.resource.data.email.size() < 100
+        && request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
         && validShop(request.resource.data.shop)
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60

@@ -1,6 +1,7 @@
 import { shops, pid, omr, esc } from './menu.js';
 import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js';
 
+
 const SITE = 'لقمه هنيه';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 let db = null, fs = null;
@@ -101,6 +102,8 @@ function drawCheckout(sid) {
     <div class="box"><b><bdi>${esc(s.name)}</bdi></b> · ${l.reduce((a, b) => a + b.q, 0)} منتج · <b>${omr(total(l))}</b></div>
     <label class="f" for="cName">الاسم</label>
     <input type="text" id="cName" autocomplete="name" required maxlength="60">
+    <label class="f" for="cEmail">الإيميل (يوصلك عليه تأكيد الطلب والفاتورة)</label>
+    <input type="email" id="cEmail" autocomplete="email" required maxlength="100" dir="ltr">
     <label class="f" for="cPhone">رقم الهاتف</label>
     <div class="tel"><span>+968</span><input type="tel" id="cPhone" inputmode="numeric" maxlength="8" placeholder="9XXXXXXX" required autocomplete="tel-national"></div>
     <label class="f">طريقة الدفع</label>
@@ -159,14 +162,16 @@ async function submitOrder(sid, f) {
   const err = document.getElementById('coErr'), btn = document.getElementById('coBtn');
   const name = f.cName.value.trim(), ph = f.cPhone.value.trim(), pay = f.pay.value;
   const file = f.cReceipt.files[0];
+  const email = f.cEmail.value.trim();
   if (!name) return err.textContent = 'اكتب اسمك';
+  if (!validEmail(email)) return err.textContent = 'اكتب إيميل صحيح';
   if (!/^\d{8}$/.test(ph)) return err.textContent = 'رقم الهاتف لازم 8 أرقام';
   if (pay === 'transfer' && !file) return err.textContent = 'ارفع صورة إيصال الدفع';
   if (pay === 'transfer' && !db) return err.textContent = 'رفع الإيصال يشتغل بعد ربط الموقع بقاعدة البيانات. اختار إرسال الإيصال في انستقرام.';
   err.textContent = ''; btn.disabled = true; btn.textContent = 'جاري الإرسال...';
   const l = cart.filter(x => x.sid === sid);
   const order = {
-    no: orderNo(), shop: sid, name, phone: '+968' + ph, pay,
+    no: orderNo(), shop: sid, name, email, phone: '+968' + ph, pay,
     items: l.map(x => ({ name: x.name, vt: x.vt, opts: x.opts, q: x.q, p: x.p })),
     total: Math.round(total(l) * 1000) / 1000, status: 'new'
   };
@@ -191,7 +196,7 @@ async function submitOrder(sid, f) {
         t.set(fs.doc(fs.collection(db, 'orders')), { ...order, createdAt: fs.serverTimestamp() });
       });
     }
-    await notifySeller(order);
+    await sendEmails(order);
     cart = cart.filter(x => x.sid !== sid); count();
     showInvoice(order, new Date());
   } catch (e) {
@@ -208,17 +213,23 @@ function invoiceText(o, when) {
     `\nالمجموع: ${omr(o.total)}\nالدفع: ${o.pay === 'transfer' ? 'تحويل، الإيصال مرفوع في الموقع' : 'تحويل، الإيصال يرسل في انستقرام'}`;
 }
 
-// إيميل للبائع عن طريق EmailJS
-async function notifySeller(o) {
-  const to = conf(o.shop).email;
-  if (!emailReady || !validEmail(to)) return;
-  try {
-    const { default: emailjs } = await import('https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/+esm');
-    await emailjs.send(EMAILJS.serviceId, EMAILJS.templateId, {
-      to_email: to, shop_name: shops.find(s => s.id === o.shop).name, order_no: o.no,
-      invoice: invoiceText(o, new Date()), site_name: SITE
-    }, { publicKey: EMAILJS.publicKey });
-  } catch (e) { console.warn('email', e); }
+// إيميل للبائع وإيميل تأكيد للزبون عن طريق EmailJS
+let sent = { seller: false, buyer: false };
+async function sendEmails(o) {
+  sent = { seller: false, buyer: false };
+  if (!emailReady) return;
+  const shopName = shops.find(s => s.id === o.shop).name, inv = invoiceText(o, new Date());
+  let emailjs;
+  try { ({ default: emailjs } = await import('https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/+esm')); } catch (e) { return; }
+  const send = (to, subject) => emailjs.send(EMAILJS.serviceId, EMAILJS.templateId,
+    { to_email: to, subject, shop_name: shopName, order_no: o.no, invoice: inv, site_name: SITE },
+    { publicKey: EMAILJS.publicKey }).then(() => true).catch(e => { console.warn('email', e); return false; });
+  const seller = conf(o.shop).email;
+  const [a, b] = await Promise.all([
+    validEmail(seller) ? send(seller, `طلب جديد ${o.no} - ${SITE}`) : false,
+    send(o.email, `تأكيد طلبك ${o.no} من ${shopName} - ${SITE}`)
+  ]);
+  sent = { seller: a, buyer: b };
 }
 
 function showInvoice(o, when) {
@@ -229,7 +240,7 @@ function showInvoice(o, when) {
   <div class="inv">
     <p><span class="badge">${db ? 'انرسل الطلب' : 'الفاتورة جاهزة'}</span></p>
     <h3>${SITE}</h3>
-    <p>رقم الطلب: <b dir="ltr">${esc(o.no)}</b><br>التاريخ: ${esc(when.toLocaleString('ar-OM'))}<br>المحل: <bdi>${esc(s.name)}</bdi><br>الاسم: ${esc(o.name)}<br>الهاتف: <bdi dir="ltr">${esc(o.phone)}</bdi></p>
+    <p>رقم الطلب: <b dir="ltr">${esc(o.no)}</b><br>التاريخ: ${esc(when.toLocaleString('ar-OM'))}<br>المحل: <bdi>${esc(s.name)}</bdi><br>الاسم: ${esc(o.name)}<br>الإيميل: <bdi dir="ltr">${esc(o.email)}</bdi><br>الهاتف: <bdi dir="ltr">${esc(o.phone)}</bdi></p>
     <table><thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th></tr></thead><tbody>
     ${o.items.map(x => `<tr><td>${esc(x.name)}${x.vt ? ' (' + esc(x.vt) + ')' : ''}${x.opts.length ? '<br><small>' + esc(x.opts.join(' / ')) + '</small>' : ''}</td><td>${x.q}</td><td>${omr(x.p * x.q)}</td></tr>`).join('')}
     </tbody></table>
@@ -240,7 +251,7 @@ function showInvoice(o, when) {
       <button type="button" id="invCopy">انسخ الفاتورة</button>
       ${o.pay === 'instagram' ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">افتح حساب المحل</a>` : ''}
     </div>
-    <p class="note noprint" id="invNote">احفظ رقم الطلب، المحل يتواصل معك على رقمك.</p>
+    <p class="note noprint" id="invNote">${sent.buyer ? 'أرسلنا تأكيد الطلب والفاتورة لإيميلك. ' : 'احفظ الفاتورة، ما قدرنا نرسلها لإيميلك. '}المحل يتواصل معك على رقمك.</p>
   </div>`;
   document.getElementById('invPrint').onclick = () => window.print();
   document.getElementById('invCopy').onclick = () => navigator.clipboard.writeText(txt)
