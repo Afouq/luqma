@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نافذة المحلين</title>
+<meta name="claude:search" content="متجر إلكتروني عربي بسيط يعرض منتجات محلين صغيرين في قسمين، كوكيز وأطباق ورق عنب، لكل منتج بطاقة فيها صورة وسعر وخيارات حجم وزر إضافة للسلة. السلة تجهز رسالة طلب جاهزة للنسخ وتفتح حساب المحل في انستقرام لإرسال الطلب. واجهة صفراء دافئة مع رسم لواجهة محل بمظلتين.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff8e6,#17120c);--ink:light-dark(#1d1a16,#f6efe2);--soft:light-dark(#5b5246,#c9bda9);
+--sun:light-dark(#ffd23f,#3a2c08);--tom:#e4572e;--card:light-dark(#ffffff,#221b13);--line:light-dark(#e9dcc0,#3b3124)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Tajawal,"Segoe UI",Tahoma,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+nav{position:sticky;top:0;z-index:5;background:var(--sun);border-bottom:2px solid var(--ink)}
+nav .wrap{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px max(5vw,16px)}
+nav b{font:28px/1 Lalezar,Tajawal,sans-serif;margin-inline-end:auto}
+nav a{color:var(--ink);text-decoration:none;font-weight:700;padding:8px 12px;border-radius:999px}
+nav a:hover,nav a:focus-visible{background:var(--ink);color:var(--sun);outline:none}
+#cartBtn{font:700 16px Tajawal,sans-serif;background:var(--tom);color:#fff;border:0;border-radius:999px;padding:10px 18px;min-height:44px;cursor:pointer}
+header{background:var(--sun)}
+header .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:32px;align-items:center}
+h1{font:clamp(38px,6vw,56px)/1.05 Lalezar,Tajawal,sans-serif;margin:0 0 14px}
+header p{margin:0 0 20px;max-width:34em;color:var(--ink)}
+.cta{display:flex;gap:10px;flex-wrap:wrap}
+.cta a{display:inline-block;padding:12px 20px;border-radius:999px;font-weight:700;text-decoration:none;border:2px solid var(--ink);color:var(--ink)}
+.cta a:first-child{background:var(--ink);color:var(--sun)}
+svg.hero{width:100%;height:auto;display:block}
+@media(max-width:760px){header .wrap{grid-template-columns:minmax(0,1fr)}svg.hero{order:-1;max-height:300px}}
+section.shop{border-top:2px solid var(--line)}
+.shophead{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:22px}
+h2{font:clamp(32px,4.5vw,46px)/1.05 Lalezar,Tajawal,sans-serif;margin:0}
+.handle{color:var(--soft);direction:ltr;unicode-bidi:isolate;font-weight:500}
+.about{color:var(--soft);margin:6px 0 0}
+.ig{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:999px;background:var(--tom);color:#fff;font-weight:700;text-decoration:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:18px}
+.card{background:var(--card);border:2px solid var(--ink);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.pic{aspect-ratio:4/3;display:grid;place-items:center;background:var(--sun)}
+.pic svg{width:46%;height:auto}
+.pic img{width:84%;aspect-ratio:1;object-fit:cover;border-radius:50%;border:5px solid #5a1a22;display:block}
+.pic:has(img){aspect-ratio:auto;padding:16px 0;background:light-dark(#fde9f1,#2a1a20)}
+.body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.body h3{margin:0;font-size:19px}
+.price{font-weight:700;color:var(--tom)}
+.body button{margin-top:auto;min-height:44px;border-radius:12px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:700 16px Tajawal,sans-serif;cursor:pointer}
+.ph{border-style:dashed;border-color:var(--line);background:transparent}
+.ph .pic{background:transparent;color:var(--soft)}
+.ph .body{color:var(--soft)}
+.opts{display:flex;flex-direction:column;gap:6px;margin:4px 0}
+.opts b{font-size:14px;color:var(--soft)}
+.opts div{display:flex;flex-wrap:wrap;gap:6px}
+.opts label{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 12px;border:1.5px solid var(--line);border-radius:999px;cursor:pointer;font-size:15px}
+.opts label:has(input:checked){border-color:var(--ink);background:var(--sun)}
+.opts input{width:18px;height:18px;accent-color:var(--tom);margin:0}
+.logo{height:64px;width:auto;border-radius:10px;display:block;margin-bottom:8px}
+.row small{display:block;color:var(--soft)}
+.note{font-size:14px;color:var(--soft);margin:14px 0 0}
+button:focus-visible,a:focus-visible{outline:3px solid var(--tom);outline-offset:2px}
+dialog{border:2px solid var(--ink);border-radius:20px;background:var(--bg);color:var(--ink);width:min(560px,94vw);padding:0}
+dialog::backdrop{background:#0008}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;background:var(--sun);border-bottom:2px solid var(--ink)}
+.dh h2{font-size:30px}
+.dx{padding:16px 20px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.qty{display:flex;gap:4px;align-items:center}
+.qty button,.close{width:44px;height:44px;border-radius:12px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:700 20px Tajawal,sans-serif;cursor:pointer}
+pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;font:15px/1.6 Tajawal,sans-serif;margin:10px 0}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.acts button{min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:700 16px Tajawal,sans-serif;cursor:pointer}
+footer{background:var(--ink);color:var(--bg)}
+footer p{margin:0}
+@media(prefers-reduced-motion:no-preference){.card{transition:transform .15s}.card:not(.ph):hover{transform:translateY(-3px)}}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><b>نافذة المحلين</b><a href="#cookiezu" dir="ltr">cookiezu</a><a href="#rudsfork" dir="ltr">ruds fork</a><button id="cartBtn" type="button">السلة (<span id="count">0</span>)</button></div></nav>
+
+<header class="band"><div class="wrap">
+  <div>
+    <h1>منتجات محلين في مكان واحد</h1>
+    <p>كوكيز وحلا من cookiezu، وورق عنب وباني بوري من ruds fork. اختار اللي يعجبك وحطه في السلة، ونجهز لك رسالة الطلب. ترسلها للمحل في انستقرام وهم يتواصلون معك للتوصيل والدفع.</p>
+    <div class="cta"><a href="#cookiezu">تصفح المنتجات</a><a href="#how">كيف أطلب؟</a></div>
+  </div>
+  <svg class="hero" viewBox="0 0 520 380" role="img" aria-label="رسم لواجهة محلين متجاورين بمظلات ملونة">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset="1" stop-color="#ffe07a"/></linearGradient></defs>
+    <ellipse cx="260" cy="356" rx="240" ry="16" fill="#1d1a16" opacity=".15"/>
+    <rect x="20" y="70" width="480" height="285" rx="10" fill="#1d1a16"/>
+    <rect x="34" y="84" width="220" height="258" rx="6" fill="url(#g)"/>
+    <rect x="266" y="84" width="220" height="258" rx="6" fill="url(#g)"/>
+    <g>
+      <path d="M24 70h236l-10 50H34z" fill="#e4572e"/>
+      <path d="M24 70h48l-6 50H34zM118 70h48l-4 50h-40zM212 70h48l-10 50h-36z" fill="#fff"/>
+      <path d="M260 70h236l-10 50H270z" fill="#2a9d8f"/>
+      <path d="M260 70h48l-6 50h-32zM354 70h48l-4 50h-40zM448 70h48l-10 50h-36z" fill="#fff"/>
+      <path d="M24 120q19 14 38 0t38 0 38 0 38 0 38 0 38 0" fill="none" stroke="#e4572e" stroke-width="6"/>
+      <path d="M260 120q19 14 38 0t38 0 38 0 38 0 38 0 38 0" fill="none" stroke="#2a9d8f" stroke-width="6"/>
+    </g>
+    <rect x="58" y="16" width="172" height="44" rx="10" fill="#fff" stroke="#1d1a16" stroke-width="3"/>
+    <text x="144" y="46" text-anchor="middle" font-family="Tajawal,sans-serif" font-weight="700" font-size="20" fill="#1d1a16" direction="ltr">cookiezu</text>
+    <rect x="290" y="16" width="172" height="44" rx="10" fill="#fff" stroke="#1d1a16" stroke-width="3"/>
+    <text x="376" y="46" text-anchor="middle" font-family="Tajawal,sans-serif" font-weight="700" font-size="20" fill="#1d1a16" direction="ltr">ruds fork</text>
+    <g fill="#1d1a16" opacity=".85"><rect x="50" y="270" width="188" height="10" rx="4"/><rect x="282" y="270" width="188" height="10" rx="4"/></g>
+    <g fill="#fff" stroke="#1d1a16" stroke-width="3">
+      <rect x="66" y="210" width="44" height="60" rx="8"/><rect x="122" y="222" width="44" height="48" rx="8"/><rect x="178" y="198" width="44" height="72" rx="8"/>
+      <rect x="298" y="216" width="44" height="54" rx="8"/><rect x="354" y="200" width="44" height="70" rx="8"/><rect x="410" y="224" width="44" height="46" rx="8"/>
+    </g>
+    <g fill="#e4572e"><rect x="72" y="236" width="32" height="6" rx="3"/><rect x="128" y="244" width="32" height="6" rx="3"/><rect x="184" y="230" width="32" height="6" rx="3"/></g>
+    <g fill="#2a9d8f"><rect x="304" y="240" width="32" height="6" rx="3"/><rect x="360" y="232" width="32" height="6" rx="3"/><rect x="416" y="246" width="32" height="6" rx="3"/></g>
+    <rect x="34" y="296" width="452" height="46" fill="#1d1a16" opacity=".08"/>
+  </svg>
+</div></header>
+
+<main id="shops"></main>
+
+<section id="how" class="band shop"><div class="wrap">
+  <h2>كيف أطلب؟</h2>
+  <p>اختار الحجم والخيارات، اضغط «أضف للسلة»، افتح السلة، انسخ رسالة الطلب، وارسلها للمحل في رسائل انستقرام. المحل يأكد معك السعر والتوصيل وطريقة الدفع.</p>
+</div></section>
+
+<footer class="band"><div class="wrap"><p>نافذة المحلين · الطلب والدفع يتم مباشرة مع كل محل.</p></div></footer>
+
+<dialog id="cart" aria-labelledby="ct">
+  <div class="dh"><h2 id="ct">السلة</h2><button class="close" id="closeCart" type="button" aria-label="إغلاق">×</button></div>
+  <div class="dx" id="cartBody"></div>
+</dialog>
+
+<script>
+{
+const shops=[
+ {id:'cookiezu',name:'cookiezu',handle:'cookiezu_',url:'https://www.instagram.com/cookiezu_/',color:'#e4572e',products:[
+  {name:'كوكيز بايتس',note:'20 حبه + صوص شوكولاته',img:'img/bites.jpg',v:[{t:'',p:3,l:'3 ريال'}]},
+  {name:'كوكيز سكوب',img:'img/scoop.jpg',v:[{t:'',p:1,l:'1 ريال'}]},
+  {name:'كلاسيك كوكيز',img:'img/classic.jpg',v:[{t:'للحبه',p:0.5,l:'0.500'},{t:'بوكس ١٢ حبه',p:5,l:'5 ريال'}]},
+  {name:'سينابون',img:'img/cinna.jpg',v:[{t:'للقطعة',p:0.8,l:'0.800'}]}
+ ]},
+ {id:'rudsfork',name:'ruds fork',handle:'ruds_fork',url:'https://www.instagram.com/ruds_fork/',logo:'img/rudlogo.jpg',about:'ورق عنب بطرق مختلفة',color:'#2a9d8f',products:[
+  {name:'باني بوري ورق عنب',img:'img/panipuri.jpg',v:[{t:'الحجم الصغير',p:1.5,l:'1.500'},{t:'الحجم الكبير',p:3,l:'3 ريالات'}],
+   o:[{t:'اختياراتك',i:['ورق عنب','رمان','بطاطس عمان','باني بوري','صوص']},{t:'الصوص',i:['صوص بطاطس عمان','الصوص الاخضر']}]},
+  {name:'ورق عنب',img:'img/warak.jpg',v:[{t:'صغير',p:1.2,l:'1.200'},{t:'كبير',p:2.4,l:'2.400'}]},
+  {name:'فتة ورق عنب',img:'img/fatteh.jpg',v:[{t:'الحجم الكبير بصوص',p:1.2,l:'1.200'},{t:'الحجم الكبير بدون صوص',p:1,l:'1'},{t:'الحجم الصغير بصوص',p:0.8,l:'800'},{t:'الحجم الصغير بدون صوص',p:0.6,l:'600'}]},
+  {name:'ورق عنب بالصوص',img:'img/waraksauce.jpg',v:[{t:'بصوص بطاطس عمان',p:1.2,l:'1.200'},{t:'بالصوص الاخضر',p:1.2,l:'1.200'}]}
+ ]}
+];
+// كل منتج: name, img, v = الأحجام/الأنواع {t: الاسم, p: السعر بالريال للسلة, l: السعر كما في المنيو}, o = خيارات إضافية بدون سعر
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const omr=n=>n.toFixed(3)+' ر.ع';
+const pid=(s,i)=>s.id+'-'+i;
+
+let cart=[];
+try{cart=JSON.parse(localStorage.getItem('nafitha-cart2')||'[]')}catch(e){}
+if(!Array.isArray(cart))cart=[];
+const hot=window.claude?.hot;
+hot?.snapshot(()=>({cart}));
+
+const card=(s,p,i)=>{const id=pid(s,i);return `<article class="card" data-p="${id}"><div class="pic"><img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy"></div><div class="body"><h3>${esc(p.name)}</h3>${p.note?`<div>${esc(p.note)}</div>`:''}
+ ${p.v.length>1?`<div class="opts"><div>${p.v.map((v,j)=>`<label><input type="radio" name="v-${id}" id="v-${id}-${j}" value="${j}" ${j?'':'checked'}>${esc(v.t)} = <b>${esc(v.l)}</b></label>`).join('')}</div></div>`:`<div class="price">${esc(p.v[0].l)}${p.v[0].t?' '+esc(p.v[0].t):''}</div>`}
+ ${(p.o||[]).map((g,k)=>`<div class="opts"><b>${esc(g.t)}</b><div>${g.i.map((x,m)=>`<label><input type="checkbox" id="o-${id}-${k}-${m}" data-g="${k}" value="${esc(x)}">${esc(x)}</label>`).join('')}</div></div>`).join('')}
+ <button type="button" data-add="${s.id}:${i}">أضف للسلة</button></div></article>`};
+
+function render(){
+  document.getElementById('shops').innerHTML=shops.map(s=>`
+  <section class="band shop" id="${s.id}"><div class="wrap">
+    <div class="shophead"><div>${s.logo?`<img class="logo" src="${esc(s.logo)}" alt="شعار ${esc(s.name)}">`:''}<h2><bdi>${esc(s.name)}</bdi></h2><div class="handle">@${esc(s.handle)}</div>${s.about?`<p class="about">${esc(s.about)}</p>`:''}</div>
+    <a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a></div>
+    <div class="grid">${s.products.map((p,i)=>card(s,p,i)).join('')}</div>
+  </div></section>`).join('');
+  count();
+}
+const count=()=>{document.getElementById('count').textContent=cart.reduce((a,b)=>a+b.q,0);try{localStorage.setItem('nafitha-cart2',JSON.stringify(cart))}catch(e){}};
+function add(sid,i,el){
+  const s=shops.find(x=>x.id===sid),p=s.products[i],id=pid(s,i);
+  const j=+(el.querySelector(`input[name="v-${id}"]:checked`)?.value||0),v=p.v[j];
+  const opts=(p.o||[]).map((g,k)=>{const c=[...el.querySelectorAll(`input[data-g="${k}"]:checked`)].map(x=>x.value);return c.length?g.t+': '+c.join('، '):''}).filter(Boolean);
+  const key=[sid,i,j,...opts].join('|');
+  const ex=cart.find(x=>x.key===key);
+  if(ex)ex.q++;else cart.push({key,sid,name:p.name,vt:v.t,p:v.p,opts,q:1});
+  count();
+}
+const line=x=>`- ${x.q} × ${x.name}${x.vt?' ('+x.vt+')':''}${x.opts.length?' ['+x.opts.join(' / ')+']':''} = ${omr(x.p*x.q)}`;
+const msg=l=>`السلام عليكم، أبغى أطلب:\n${l.map(line).join('\n')}\nالمجموع: ${omr(l.reduce((a,x)=>a+x.p*x.q,0))}\nشكرًا`;
+function drawCart(){
+  const b=document.getElementById('cartBody');
+  if(!cart.length){b.innerHTML='<p>السلة فاضية. أضف منتجات من صفحة المحل.</p>';return}
+  b.innerHTML=shops.map(s=>{const l=cart.filter(x=>x.sid===s.id);if(!l.length)return'';
+    return `<h3><bdi>${esc(s.name)}</bdi></h3>${l.map(x=>`<div class="row"><span>${esc(x.name)}${x.vt?`<small>${esc(x.vt)}</small>`:''}${x.opts.map(o=>`<small>${esc(o)}</small>`).join('')}</span><div class="qty"><button type="button" data-dec="${esc(x.key)}" aria-label="أنقص">−</button><b>${x.q}</b><button type="button" data-inc="${esc(x.key)}" aria-label="زد">+</button></div><span class="price">${omr(x.p*x.q)}</span></div>`).join('')}
+    <pre id="m-${s.id}">${esc(msg(l))}</pre>
+    <div class="acts"><button type="button" data-copy="${s.id}">انسخ رسالة الطلب</button><a class="ig" href="${s.url}" target="_blank" rel="noopener">افتح حساب المحل</a></div><p class="note" id="n-${s.id}"></p>`}).join('');
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  const d=t.dataset;
+  if(d.add){const [sid,i]=d.add.split(':');add(sid,+i,t.closest('.card'));t.textContent='انضاف ✓';setTimeout(()=>t.textContent='أضف للسلة',1200)}
+  if(d.inc||d.dec){const x=cart.find(c=>c.key===(d.inc||d.dec));if(x){x.q+=d.inc?1:-1;if(x.q<1)cart=cart.filter(c=>c!==x)}count();drawCart()}
+  if(d.copy){const txt=document.getElementById('m-'+d.copy).textContent,n=document.getElementById('n-'+d.copy);
+    navigator.clipboard.writeText(txt).then(()=>n.textContent='انسخت. الصقها في رسائل المحل في انستقرام.').catch(()=>n.textContent='ما قدرنا ننسخ، حدد النص وانسخه يدويًا.')}
+});
+const dlg=document.getElementById('cart');
+document.getElementById('cartBtn').onclick=()=>{drawCart();dlg.showModal()};
+document.getElementById('closeCart').onclick=()=>dlg.close();
+const start=d=>{if(Array.isArray(d?.cart))cart=d.cart;render()};
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
