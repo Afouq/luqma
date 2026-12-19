@@ -1,11 +1,11 @@
 rules_version = '2';
 // قواعد قاعدة بيانات لقمه هنيه
-// غيّري ADMIN_EMAIL لإيميلك (نفس اللي في js/config.js)
+// إيميل المسؤولة نفس اللي في js/config.js
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.token.email in ['ضعي_ايميلك@example.com']; }
+    function isAdmin() { return signedIn() && request.auth.token.email in ['utasjana@gmail.com']; }
     function roleDoc() { return /databases/$(database)/documents/roles/$(request.auth.token.email); }
     function canManage(shop) {
       return isAdmin() || (signedIn() && exists(roleDoc()) && get(roleDoc()).data.shop == shop);

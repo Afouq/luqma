@@ -9,7 +9,7 @@ export const firebaseConfig = {
 };
 
 // 2) إيميل المسؤولة (أنتِ): تتحكمين في المحلين ثنينهم. نفس الإيميل لازم ينكتب في firestore.rules
-export const ADMIN_EMAILS = ["ضعي_ايميلك@example.com"];
+export const ADMIN_EMAILS = ["utasjana@gmail.com"];
 
 // 3) بيانات المحلين المبدئية. كل بائع يغيرها من لوحته (seller.html)
 export const SHOPS = {
