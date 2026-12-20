@@ -22,7 +22,7 @@ export const SHOPS = {
 export const EMAILJS = {
   publicKey: "Vp3OPPR_ADfB0HfCc",
   serviceId: "luqma_mail",
-  templateId: "ضعي_templateId"
+  templateId: "template_qe2deji"
 };
 
 export const isSet = v => typeof v === "string" && v.length > 0 && !v.startsWith("ضعي");
