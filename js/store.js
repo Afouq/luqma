@@ -207,6 +207,11 @@ async function submitOrder(sid, f) {
             t.update(r, { qty: d.qty - need[id] });
           }
         }
+        // رقم طلب تسلسلي لكل محل: C-0001، R-0001، T-0001 للتعاون
+        const cRef = fs.doc(db, 'counters', sid), cSnap = await t.get(cRef);
+        const n = (cSnap.exists() ? cSnap.data().n : 0) + 1;
+        t.set(cRef, { n });
+        order.no = ({ cookiezu: 'C', rudsfork: 'R', collab: 'T' }[sid] || 'X') + '-' + String(n).padStart(4, '0');
         t.set(fs.doc(fs.collection(db, 'orders')), { ...order, createdAt: fs.serverTimestamp() });
       });
     }

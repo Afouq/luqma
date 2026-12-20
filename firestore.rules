@@ -33,6 +33,13 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // عداد أرقام الطلبات: يزيد واحد واحد بس
+    match /counters/{shop} {
+      allow read: if true;
+      allow create: if validShop(shop) && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
+      allow update: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
+    }
+
     // بيانات المحل (إيميل الطلبات ورقم التحويل): الكل يقرأ، البائع يعدل محله
     match /shops/{shop} {
       allow read: if true;
