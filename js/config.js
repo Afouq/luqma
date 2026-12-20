@@ -14,7 +14,8 @@ export const ADMIN_EMAILS = ["utasjana@gmail.com"];
 // 3) بيانات المحلين المبدئية. كل بائع يغيرها من لوحته (seller.html)
 export const SHOPS = {
   cookiezu: { email: "J@.com", transfer: "00000000" },
-  rudsfork: { email: "J@.com", transfer: "00000000" }
+  rudsfork: { email: "J@.com", transfer: "00000000" },
+  collab: { email: "J@.com", transfer: "00000000" }
 };
 
 // 4) EmailJS لإرسال إيميل الطلب للبائع (مجاني)

@@ -7,16 +7,30 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isAdmin() { return signedIn() && request.auth.token.email in ['utasjana@gmail.com']; }
     function roleDoc() { return /databases/$(database)/documents/roles/$(request.auth.token.email); }
+    function isSeller() { return signedIn() && exists(roleDoc()); }
+    // التعاون تتحكم فيه المسؤولة بس
     function canManage(shop) {
-      return isAdmin() || (signedIn() && exists(roleDoc()) && get(roleDoc()).data.shop == shop);
+      return isAdmin() || (isSeller() && get(roleDoc()).data.shop == shop);
     }
-    function validShop(s) { return s in ['cookiezu', 'rudsfork']; }
+    function validShop(s) { return s in ['cookiezu', 'rudsfork', 'collab']; }
+    function validDish(d) {
+      return validShop(d.shop)
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.v is list && d.v.size() >= 1 && d.v.size() <= 10
+        && (!('img' in d) || d.img == null || (d.img is string && d.img.size() < 400000));
+    }
 
     // ربط إيميل البائع بمحله: المسؤولة بس تضيف وتحذف
     match /roles/{email} {
       allow read: if isAdmin() || (signedIn() && request.auth.token.email == email);
-      allow write: if isAdmin() && validShop(request.resource.data.shop);
+      allow create, update: if isAdmin() && request.resource.data.shop in ['cookiezu', 'rudsfork'];
       allow delete: if isAdmin();
+    }
+
+    // إظهار قسم التعاون
+    match /settings/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // بيانات المحل (إيميل الطلبات ورقم التحويل): الكل يقرأ، البائع يعدل محله
@@ -28,12 +42,12 @@ service cloud.firestore {
         && request.resource.data.transfer is string && request.resource.data.transfer.size() < 20;
     }
 
-    // توفر المنتجات والكميات
-    match /stock/{id} {
+    // أطباق المنيو وتوفرها
+    match /dishes/{id} {
       allow read: if true;
-      allow create: if validShop(request.resource.data.shop) && canManage(request.resource.data.shop);
+      allow create: if canManage(request.resource.data.shop) && validDish(request.resource.data);
       allow update: if
-        (canManage(resource.data.shop) && request.resource.data.shop == resource.data.shop)
+        (canManage(resource.data.shop) && request.resource.data.shop == resource.data.shop && validDish(request.resource.data))
         // الزبون عند الطلب: ينقص الكمية بس
         || (resource.data.limit == true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qty'])
@@ -41,10 +55,10 @@ service cloud.firestore {
             && request.resource.data.qty >= 0
             && request.resource.data.qty < resource.data.qty
             && resource.data.qty - request.resource.data.qty <= 50);
-      allow delete: if isAdmin();
+      allow delete: if canManage(resource.data.shop);
     }
 
-    // الطلبات: أي زبون ينشئ طلب، والبائع يشوف طلبات محله بس
+    // الطلبات: أي زبون ينشئ طلب، والبائع يشوف طلبات محله وطلبات التعاون
     match /orders/{id} {
       allow create: if
         request.resource.data.keys().hasOnly(['no','shop','name','email','phone','pay','items','total','status','receipt','createdAt'])
@@ -63,7 +77,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && (request.resource.data.pay == 'instagram' || request.resource.data.receipt is string)
         && (request.resource.data.receipt == null || request.resource.data.receipt.size() < 900000);
-      allow read: if canManage(resource.data.shop);
+      allow read: if canManage(resource.data.shop) || (resource.data.shop == 'collab' && isSeller());
       allow delete: if isAdmin();
     }
   }

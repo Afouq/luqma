@@ -5,8 +5,10 @@ import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail }
 const SITE = 'لقمه هنيه';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 let db = null, fs = null;
-let stock = {}; // pid -> {available, limit, qty, soldOut}
+let live = {}; // shopId -> أطباق من لوحة البائع (Firestore)
+let stock = {}; // dish id -> {available, limit, qty, soldOut}
 let shopInfo = {}; // id -> {email, transfer} من لوحة البائع
+let collabOn = false;
 const conf = sid => ({ ...SHOPS[sid], ...(shopInfo[sid] || {}) });
 
 // ---------- Firebase (اختياري: يشتغل لما تتعبى الإعدادات) ----------
@@ -15,11 +17,13 @@ async function initFirebase() {
   const { initializeApp } = await import(FB + 'firebase-app.js');
   fs = await import(FB + 'firebase-firestore.js');
   db = fs.getFirestore(initializeApp(firebaseConfig));
-  fs.onSnapshot(fs.collection(db, 'stock'), snap => {
-    stock = {};
-    snap.forEach(d => stock[d.id] = d.data());
+  fs.onSnapshot(fs.collection(db, 'dishes'), snap => {
+    live = {}; stock = {};
+    snap.forEach(d => { const x = { id: d.id, ...d.data() }; (live[x.shop] ||= []).push(x); stock[d.id] = x; });
+    Object.values(live).forEach(l => l.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
     render();
   });
+  fs.onSnapshot(fs.doc(db, 'settings', 'collab'), d => { collabOn = d.exists() && d.data().on === true; render(); });
   fs.onSnapshot(fs.collection(db, 'shops'), snap => {
     snap.forEach(d => shopInfo[d.id] = d.data());
   });
@@ -36,6 +40,10 @@ function state(id) {
   return { ok: true };
 }
 
+// أطباق المحل: من لوحة البائع، وإذا ما في شي نستخدم المنيو الأصلي
+const productsOf = s => live[s.id]?.length ? live[s.id] : s.products.map((p, i) => ({ ...p, id: pid(s.id, i) }));
+const findDish = (sid, id) => productsOf(shops.find(x => x.id === sid)).find(p => p.id === id);
+
 // ---------- السلة ----------
 let cart = [];
 try { cart = JSON.parse(localStorage.getItem('luqma-cart') || '[]'); } catch (e) {}
@@ -43,35 +51,40 @@ if (!Array.isArray(cart)) cart = [];
 const save = () => { try { localStorage.setItem('luqma-cart', JSON.stringify(cart)); } catch (e) {} };
 const inCart = id => cart.filter(x => x.pid === id).reduce((a, b) => a + b.q, 0);
 
-const card = (s, p, i) => {
-  const id = pid(s.id, i), st = state(id);
+const card = (s, p) => {
+  const id = p.id, st = state(id);
   return `<article class="card${st.ok ? '' : ' off'}"><div class="pic"><img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy"></div><div class="body"><h3>${esc(p.name)}</h3>${p.note ? `<div>${esc(p.note)}</div>` : ''}
-  ${p.v.length > 1 ? `<div class="opts"><div>${p.v.map((v, j) => `<label><input type="radio" name="v-${id}" value="${j}" ${j ? '' : 'checked'}>${esc(v.t)} = <b>${esc(v.l)}</b></label>`).join('')}</div></div>` : `<div class="price">${esc(p.v[0].l)}${p.v[0].t ? ' ' + esc(p.v[0].t) : ''}</div>`}
+  ${(p.v || []).length > 1 ? `<div class="opts"><div>${p.v.map((v, j) => `<label><input type="radio" name="v-${id}" value="${j}" ${j ? '' : 'checked'}>${esc(v.t)} = <b>${esc(v.l)}</b></label>`).join('')}</div></div>` : `<div class="price">${esc(p.v[0].l)}${p.v[0].t ? ' ' + esc(p.v[0].t) : ''}</div>`}
   ${(p.o || []).map((g, k) => `<div class="opts"><b>${esc(g.t)}</b><div>${g.i.map(x => `<label><input type="checkbox" data-g="${k}" value="${esc(x)}">${esc(x)}</label>`).join('')}</div></div>`).join('')}
+  ${(p.x || []).length ? `<div class="opts"><b>إضافات</b><div>${p.x.map((x, m) => `<label><input type="checkbox" data-x="${m}">${esc(x.t)} <b>+${Number(x.p).toFixed(3)}</b></label>`).join('')}</div></div>` : ''}
   ${st.ok ? (st.left != null ? `<div class="stock">باقي ${st.left}</div>` : '') : `<div class="stock">${st.why}</div>`}
-  <button type="button" data-add="${s.id}:${i}" ${st.ok ? '' : 'disabled'}>${st.ok ? 'أضف للسلة' : st.why}</button></div></article>`;
+  <button type="button" data-add="${s.id}:${esc(id)}" ${st.ok ? '' : 'disabled'}>${st.ok ? 'أضف للسلة' : st.why}</button></div></article>`;
 };
 
 function render() {
-  document.getElementById('shops').innerHTML = shops.map(s => `
+  document.getElementById('shops').innerHTML = shops.filter(s => !s.collab || (collabOn && live[s.id]?.length)).map(s => `
   <section class="band shop" id="${s.id}"><div class="wrap">
-    <div class="shophead"><div>${s.logo ? `<img class="logo" src="${esc(s.logo)}" alt="شعار ${esc(s.name)}">` : ''}<h2><bdi>${esc(s.name)}</bdi></h2><div class="handle">@${esc(s.handle)}</div>${s.about ? `<p class="about">${esc(s.about)}</p>` : ''}</div>
-    <a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a></div>
-    <div class="grid">${s.products.map((p, i) => card(s, p, i)).join('')}</div>
+    <div class="shophead"><div>${s.logo ? `<img class="logo" src="${esc(s.logo)}" alt="شعار ${esc(s.name)}">` : ''}<h2><bdi>${esc(s.name)}</bdi></h2>${s.handle ? `<div class="handle">@${esc(s.handle)}</div>` : ''}${s.about ? `<p class="about">${esc(s.about)}</p>` : ''}</div>
+    ${s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a>` : ''}</div>
+    <div class="grid">${productsOf(s).map(p => card(s, p)).join('')}</div>
   </div></section>`).join('');
   count();
 }
 const count = () => { document.getElementById('count').textContent = cart.reduce((a, b) => a + b.q, 0); save(); };
 
-function add(sid, i, el) {
-  const s = shops.find(x => x.id === sid), p = s.products[i], id = pid(sid, i), st = state(id);
+function add(sid, id, el) {
+  const p = findDish(sid, id), st = state(id);
+  if (!p) return false;
   if (!st.ok) return false;
   if (st.left != null && inCart(id) >= st.left) { alertIn(el, `الكمية المتوفرة ${st.left} بس`); return false; }
   const j = +(el.querySelector(`input[name="v-${id}"]:checked`)?.value || 0), v = p.v[j];
   const opts = (p.o || []).map((g, k) => { const c = [...el.querySelectorAll(`input[data-g="${k}"]:checked`)].map(x => x.value); return c.length ? g.t + ': ' + c.join('، ') : ''; }).filter(Boolean);
-  const key = [sid, i, j, ...opts].join('|');
-  const ex = cart.find(x => x.key === key);
-  if (ex) ex.q++; else cart.push({ key, pid: id, sid, name: p.name, vt: v.t, p: v.p, opts, q: 1 });
+  const ex = [...el.querySelectorAll('input[data-x]:checked')].map(x => (p.x || [])[+x.dataset.x]).filter(Boolean);
+  if (ex.length) opts.push('إضافات: ' + ex.map(x => x.t + ' +' + Number(x.p).toFixed(3)).join('، '));
+  const price = Math.round((v.p + ex.reduce((a, x) => a + Number(x.p), 0)) * 1000) / 1000;
+  const key = [sid, id, j, ...opts].join('|');
+  const same = cart.find(x => x.key === key);
+  if (same) same.q++; else cart.push({ key, pid: id, sid, name: p.name, vt: v.t, p: price, opts, q: 1 });
   count();
   return true;
 }
@@ -182,14 +195,15 @@ async function submitOrder(sid, f) {
         // تنقيص الكمية للمنتجات اللي لها كمية محددة
         const need = {};
         l.forEach(x => need[x.pid] = (need[x.pid] || 0) + x.q);
-        const refs = Object.keys(need).map(id => [id, fs.doc(db, 'stock', id)]);
+        const refs = Object.keys(need).map(id => [id, fs.doc(db, 'dishes', id)]);
+        const nm = id => (l.find(x => x.pid === id) || {}).name || '';
         const snaps = [];
         for (const [id, r] of refs) snaps.push([id, r, await t.get(r)]);
         for (const [id, r, sn] of snaps) {
           const d = sn.exists() ? sn.data() : null;
-          if (d && (d.available === false || d.soldOut)) throw new Error('غير متوفر: ' + shops.find(s => s.id === sid).products[+id.split('-')[1]].name);
+          if (d && (d.available === false || d.soldOut)) throw new Error('غير متوفر: ' + nm(id));
           if (d && d.limit) {
-            if ((d.qty ?? 0) < need[id]) throw new Error('الكمية ما تكفي: ' + shops.find(s => s.id === sid).products[+id.split('-')[1]].name);
+            if ((d.qty ?? 0) < need[id]) throw new Error('الكمية ما تكفي: ' + nm(id));
             t.update(r, { qty: d.qty - need[id] });
           }
         }
@@ -224,12 +238,13 @@ async function sendEmails(o) {
   const send = (to, subject) => emailjs.send(EMAILJS.serviceId, EMAILJS.templateId,
     { to_email: to, subject, shop_name: shopName, order_no: o.no, invoice: inv, site_name: SITE },
     { publicKey: EMAILJS.publicKey }).then(() => true).catch(e => { console.warn('email', e); return false; });
-  const seller = conf(o.shop).email;
-  const [a, b] = await Promise.all([
-    validEmail(seller) ? send(seller, `طلب جديد ${o.no} - ${SITE}`) : false,
-    send(o.email, `تأكيد طلبك ${o.no} من ${shopName} - ${SITE}`)
+  // طلب التعاون يوصل للمحلين ثنينهم ولإيميل التعاون
+  const to = [...new Set((o.shop === 'collab' ? ['collab', 'cookiezu', 'rudsfork'] : [o.shop]).map(id => conf(id).email).filter(validEmail))];
+  const res = await Promise.all([
+    send(o.email, `تأكيد طلبك ${o.no} من ${shopName} - ${SITE}`),
+    ...to.map(e => send(e, `طلب جديد ${o.no} - ${SITE}`))
   ]);
-  sent = { seller: a, buyer: b };
+  sent = { buyer: res[0], seller: res.slice(1).some(Boolean) };
 }
 
 function showInvoice(o, when) {
@@ -249,7 +264,7 @@ function showInvoice(o, when) {
     <div class="acts noprint">
       <button type="button" id="invPrint">احفظ الفاتورة</button>
       <button type="button" id="invCopy">انسخ الفاتورة</button>
-      ${o.pay === 'instagram' ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">افتح حساب المحل</a>` : ''}
+      ${o.pay === 'instagram' && s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">افتح حساب المحل</a>` : ''}
     </div>
     <p class="note noprint" id="invNote">${sent.buyer ? 'أرسلنا تأكيد الطلب والفاتورة لإيميلك. ' : 'احفظ الفاتورة، ما قدرنا نرسلها لإيميلك. '}المحل يتواصل معك على رقمك.</p>
   </div>`;
@@ -263,7 +278,7 @@ function showInvoice(o, when) {
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
-  if (d.add) { const [sid, i] = d.add.split(':'); if (add(sid, +i, t.closest('.card'))) { t.textContent = 'انضاف ✓'; setTimeout(() => t.textContent = 'أضف للسلة', 1200); } }
+  if (d.add) { const k = d.add.indexOf(':'), sid = d.add.slice(0, k), id = d.add.slice(k + 1); if (add(sid, id, t.closest('.card'))) { t.textContent = 'انضاف ✓'; setTimeout(() => t.textContent = 'أضف للسلة', 1200); } }
   if (d.inc || d.dec) {
     const x = cart.find(c => c.key === (d.inc || d.dec));
     if (x) {

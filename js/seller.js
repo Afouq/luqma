@@ -57,7 +57,7 @@ async function onUser(u) {
   }
   $('dash').hidden = false;
   $('adminBox').hidden = !isAdmin;
-  const allowed = isAdmin ? shops : shops.filter(s => s.id === myShop);
+  const allowed = isAdmin ? shops : shops.filter(s => s.id === myShop && !s.collab);
   $('shopTabs').innerHTML = allowed.map(s => `<button type="button" class="alt" data-shop="${s.id}">${esc(s.name)}</button>`).join('');
   $('shopTabs').onclick = e => { const b = e.target.closest('button'); if (b) openShop(b.dataset.shop); };
   if (isAdmin) setupAdmin();
@@ -70,6 +70,14 @@ function openShop(sid) {
   cur = sid;
   document.querySelectorAll('#shopTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.shop === sid));
   const s = shops.find(x => x.id === sid);
+  $('collabBox').hidden = !s.collab;
+  if (s.collab) {
+    shopUnsub.push(F.onSnapshot(F.doc(db, 'settings', 'collab'), d => { $('collabOn').checked = d.exists() && d.data().on === true; }));
+    $('collabOn').onchange = async () => {
+      try { await F.setDoc(F.doc(db, 'settings', 'collab'), { on: $('collabOn').checked }); $('cmsg').textContent = 'انحفظ ✓'; }
+      catch (e) { $('cmsg').textContent = 'ما انحفظ.'; }
+    };
+  }
 
   // بيانات المحل
   shopUnsub.push(F.onSnapshot(F.doc(db, 'shops', sid), d => {
@@ -86,58 +94,154 @@ function openShop(sid) {
     catch (er) { $('smsg').textContent = 'ما انحفظ. تأكدي إن حسابك مربوط بهذا المحل.'; }
   };
 
-  // المنتجات
-  let stock = {};
+  // المنيو: الأطباق في Firestore (dishes)، وأول مرة تنسخ من المنيو الأصلي
+  let dishes = [], dirty = new Set(), seeded = false;
   const drawProds = () => {
-    $('prods').innerHTML = s.products.map((p, i) => {
-      const id = pid(sid, i), d = stock[id] || {};
+    if (!dishes.length && s.products.length && !seeded) { $('prods').innerHTML = '<p>جاري تجهيز المنيو...</p>'; return; }
+    $('prods').innerHTML = dishes.map((d, idx) => {
       const avail = d.available !== false, limit = !!d.limit, sold = !!d.soldOut || (limit && (d.qty ?? 0) <= 0);
       const tag = !avail ? '<span class="tag off">غير متوفر اليوم</span>' : sold ? '<span class="tag off">نفذ</span>' : limit ? `<span class="tag">باقي ${d.qty}</span>` : '<span class="tag">متوفر</span>';
-      return `<div class="prod" data-id="${id}"><img src="${esc(p.img)}" alt=""><div>
-        <h3>${esc(p.name)} ${tag}</h3>
-        <label class="sw"><input type="checkbox" data-k="available" ${avail ? 'checked' : ''}>متوفر اليوم</label>
-        <label class="sw"><input type="checkbox" data-k="limit" ${limit ? 'checked' : ''}>كمية محددة</label>
-        <span ${limit ? '' : 'hidden'}><input class="qty" type="number" min="0" step="1" data-k="qty" value="${d.qty ?? 0}" aria-label="الكمية"></span>
-        <div class="row" style="margin-top:6px">${d.soldOut ? '<button type="button" class="alt" data-sold="0">رجّعه متوفر</button>' : '<button type="button" class="red" data-sold="1">نفذ</button>'}</div>
-      </div></div>`;
-    }).join('');
+      return `<div class="prod" data-id="${esc(d.id)}">
+        <div><img src="${d.img ? esc(d.img) : ''}" alt="" ${d.img ? '' : 'style="background:var(--sun)"'}><label class="sw" style="margin:6px 0 0;font-size:14px;cursor:pointer">📷 صورة<input type="file" accept="image/*" data-photo="1" hidden></label></div>
+        <div>
+          <h3>${esc(d.name)} ${tag}</h3>
+          <label>اسم الطبق</label><input type="text" data-f="name" value="${esc(d.name)}" maxlength="80">
+          <label>وصف قصير (اختياري)</label><input type="text" data-f="note" value="${esc(d.note || '')}" maxlength="120">
+          <label>الأحجام والأسعار (بالريال)</label>
+          <div data-sizes="1">${(d.v || []).map(v => sizeRow(v)).join('')}</div>
+          <button type="button" class="alt" data-addsize="1">+ حجم</button>
+          <label>خيارات بدون سعر (اختياري)</label>
+          <div data-groups="1">${(d.o || []).map(g => groupRow(g)).join('')}</div>
+          <button type="button" class="alt" data-addgroup="1">+ مجموعة خيارات</button>
+          <label>إضافات بسعر (اختياري)</label>
+          <div data-extras="1">${(d.x || []).map(x => extraRow(x)).join('')}</div>
+          <button type="button" class="alt" data-addextra="1">+ إضافة بسعر</button>
+          <div class="row" style="margin-top:10px"><button type="button" data-save="1">احفظ التعديلات</button><span class="msg" data-msg="1"></span></div>
+          <hr style="border:0;border-top:1px dashed var(--line);margin:12px 0">
+          <label class="sw"><input type="checkbox" data-k="available" ${avail ? 'checked' : ''}>متوفر اليوم</label>
+          <label class="sw"><input type="checkbox" data-k="limit" ${limit ? 'checked' : ''}>كمية محددة</label>
+          <span ${limit ? '' : 'hidden'}><input class="qty" type="number" min="0" step="1" data-k="qty" value="${d.qty ?? 0}" aria-label="الكمية"></span>
+          <div class="row" style="margin-top:6px">${d.soldOut ? '<button type="button" class="alt" data-sold="0">رجّعه متوفر</button>' : '<button type="button" class="red" data-sold="1">نفذ</button>'}
+            <button type="button" class="alt" data-move="-1" ${idx ? '' : 'disabled'} aria-label="لفوق">↑</button><button type="button" class="alt" data-move="1" ${idx < dishes.length - 1 ? '' : 'disabled'} aria-label="لتحت">↓</button>
+            <button type="button" class="alt" data-del="1">احذف الطبق</button></div>
+        </div></div>`;
+    }).join('') + '<div class="row" style="padding-top:14px;border-top:1px solid var(--line)"><button type="button" data-new="1">+ أضف طبق جديد</button></div>';
   };
-  shopUnsub.push(F.onSnapshot(F.query(F.collection(db, 'stock'), F.where('shop', '==', sid)), snap => {
-    stock = {}; snap.forEach(d => stock[d.id] = d.data()); drawProds();
-  }, e => { console.error(e); drawProds(); }));
+  const sizeRow = v => `<div class="row" data-size="1" data-l="${esc(v.l || '')}" data-p0="${v.p ?? ''}" style="margin:4px 0"><input type="text" data-st="1" placeholder="الحجم (مثل صغير)" value="${esc(v.t || '')}" style="flex:2 1 140px"><input type="number" data-sp="1" min="0" step="0.001" placeholder="السعر" value="${v.p ?? ''}" style="flex:1 1 90px"><button type="button" class="alt" data-rm="1" aria-label="احذف">×</button></div>`;
+  const extraRow = x => `<div class="row" data-extra="1" style="margin:4px 0"><input type="text" data-xt="1" placeholder="الإضافة (مثل صوص زيادة)" value="${esc(x.t || '')}" style="flex:2 1 140px"><input type="number" data-xp="1" min="0" step="0.001" placeholder="السعر" value="${x.p ?? ''}" style="flex:1 1 90px"><button type="button" class="alt" data-rm="1" aria-label="احذف">×</button></div>`;
+  const groupRow = g => `<div class="row" data-group="1" style="margin:4px 0"><input type="text" data-gt="1" placeholder="عنوان (مثل الصوص)" value="${esc(g.t || '')}" style="flex:1 1 120px"><input type="text" data-gi="1" placeholder="الخيارات، بينها فاصلة" value="${esc((g.i || []).join('، '))}" style="flex:2 1 180px"><button type="button" class="alt" data-rm="1" aria-label="احذف">×</button></div>`;
+
+  async function seed() {
+    seeded = true;
+    const batch = F.writeBatch(db);
+    s.products.forEach((p, i) => batch.set(F.doc(db, 'dishes', pid(sid, i)), {
+      shop: sid, order: i, name: p.name, note: p.note || '', img: p.img || null, v: p.v, o: p.o || [], x: [],
+      available: true, limit: false, qty: 0, soldOut: false
+    }));
+    try { await batch.commit(); } catch (e) { console.error(e); $('prods').innerHTML = '<p>ما قدرنا نجهز المنيو. تأكدي إن القواعد الجديدة منشورة.</p>'; }
+  }
+  shopUnsub.push(F.onSnapshot(F.query(F.collection(db, 'dishes'), F.where('shop', '==', sid)), snap => {
+    dishes = []; snap.forEach(d => dishes.push({ id: d.id, ...d.data() }));
+    dishes.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    if (!dishes.length && !seeded && s.products.length) { seed(); return; }
+    if (!dirty.size) drawProds();
+  }, e => { console.error(e); $('prods').innerHTML = '<p>ما قدرنا نجيب المنيو. تأكدي إن القواعد الجديدة منشورة.</p>'; }));
   drawProds();
-  const write = async (id, patch) => {
-    const d = stock[id] || {};
-    const next = { shop: sid, available: d.available !== false, limit: !!d.limit, qty: d.qty ?? 0, soldOut: !!d.soldOut, ...patch };
-    try { await F.setDoc(F.doc(db, 'stock', id), next); } catch (er) { alert('ما انحفظ التغيير.'); }
-  };
-  $('prods').onchange = e => {
-    const t = e.target, id = t.closest('.prod')?.dataset.id; if (!id) return;
-    if (t.dataset.k === 'qty') write(id, { qty: Math.max(0, parseInt(t.value || '0', 10) || 0), soldOut: false });
-    else write(id, { [t.dataset.k]: t.checked });
-  };
-  $('prods').onclick = e => {
-    const b = e.target.closest('button[data-sold]'); if (!b) return;
-    write(b.closest('.prod').dataset.id, { soldOut: b.dataset.sold === '1' });
+
+  const card = el => el.closest('.prod');
+  const patch = async (id, data) => { try { await F.updateDoc(F.doc(db, 'dishes', id), data); } catch (er) { console.error(er); alert('ما انحفظ التغيير.'); } };
+  const collect = c => {
+    const name = c.querySelector('[data-f=name]').value.trim();
+    const note = c.querySelector('[data-f=note]').value.trim();
+    const v = [...c.querySelectorAll('[data-size]')].map(r => {
+      const t = r.querySelector('[data-st]').value.trim(), raw = r.querySelector('[data-sp]').value, pr = Math.round(parseFloat(raw) * 1000) / 1000;
+      if (raw === '' || isNaN(pr) || pr < 0) return null;
+      const keepL = r.dataset.l && String(pr) === String(parseFloat(r.dataset.p0));
+      return { t, p: pr, l: keepL ? r.dataset.l : pr.toFixed(3) };
+    });
+    const o = [...c.querySelectorAll('[data-group]')].map(r => ({ t: r.querySelector('[data-gt]').value.trim(), i: r.querySelector('[data-gi]').value.split(/[،,]/).map(x => x.trim()).filter(Boolean) })).filter(g => g.t && g.i.length);
+    const x = [...c.querySelectorAll('[data-extra]')].map(r => {
+      const t = r.querySelector('[data-xt]').value.trim(), pr = Math.round(parseFloat(r.querySelector('[data-xp]').value) * 1000) / 1000;
+      return t ? (isNaN(pr) || pr < 0 ? null : { t, p: pr }) : undefined;
+    }).filter(e => e !== undefined);
+    return { name, note, v, o, x };
   };
 
-  // الطلبات
-  shopUnsub.push(F.onSnapshot(F.query(F.collection(db, 'orders'), F.where('shop', '==', sid)), snap => {
-    const list = []; snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+  $('prods').oninput = e => { const c = card(e.target); if (c && !e.target.dataset.k) dirty.add(c.dataset.id); };
+  $('prods').onchange = async e => {
+    const t = e.target, c = card(t); if (!c) return;
+    const id = c.dataset.id;
+    if (t.dataset.photo) {
+      const f = t.files[0]; if (!f) return;
+      const msg = c.querySelector('[data-msg]'); msg.textContent = 'جاري رفع الصورة...';
+      try { const url = await shrink(f, 600, 180000); await patch(id, { img: url }); msg.textContent = 'انحفظت الصورة ✓'; }
+      catch (er) { msg.textContent = 'ما قدرنا نرفع الصورة.'; }
+      return;
+    }
+    if (!t.dataset.k) return;
+    if (t.dataset.k === 'qty') patch(id, { qty: Math.max(0, parseInt(t.value || '0', 10) || 0), soldOut: false });
+    else patch(id, { [t.dataset.k]: t.checked });
+  };
+  $('prods').onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.new) {
+      const order = dishes.length ? Math.max(...dishes.map(d => d.order ?? 0)) + 1 : 0;
+      try { await F.setDoc(F.doc(F.collection(db, 'dishes')), { shop: sid, order, name: 'طبق جديد', note: '', img: null, v: [{ t: '', p: 0, l: '0.000' }], o: [], x: [], available: false, limit: false, qty: 0, soldOut: false }); }
+      catch (er) { alert('ما قدرنا نضيف الطبق.'); }
+      return;
+    }
+    const c = card(b); if (!c) return;
+    const id = c.dataset.id, d = dishes.find(x => x.id === id);
+    if (b.dataset.addsize) { c.querySelector('[data-sizes]').insertAdjacentHTML('beforeend', sizeRow({})); dirty.add(id); }
+    else if (b.dataset.addextra) { c.querySelector('[data-extras]').insertAdjacentHTML('beforeend', extraRow({})); dirty.add(id); }
+    else if (b.dataset.addgroup) { c.querySelector('[data-groups]').insertAdjacentHTML('beforeend', groupRow({})); dirty.add(id); }
+    else if (b.dataset.rm) { b.parentElement.remove(); dirty.add(id); }
+    else if (b.dataset.save) {
+      const v = collect(c), msg = c.querySelector('[data-msg]');
+      if (!v.name) return msg.textContent = 'اكتب اسم الطبق.';
+      if (!v.v.length || v.v.includes(null)) return msg.textContent = 'كل حجم يحتاج سعر صحيح.';
+      if (v.v.length > 1 && v.v.some(x => !x.t)) return msg.textContent = 'لما يكون في أكثر من حجم، اكتب اسم كل حجم.';
+      if (v.x.includes(null)) return msg.textContent = 'كل إضافة تحتاج سعر صحيح.';
+      try { await F.updateDoc(F.doc(db, 'dishes', id), v); dirty.delete(id); msg.textContent = 'انحفظ ✓'; if (!dirty.size) drawProds(); }
+      catch (er) { console.error(er); msg.textContent = 'ما انحفظ.'; }
+    }
+    else if (b.dataset.sold) patch(id, { soldOut: b.dataset.sold === '1' });
+    else if (b.dataset.del) {
+      if (!confirm('تحذف «' + d.name + '» من المنيو؟')) return;
+      try { await F.deleteDoc(F.doc(db, 'dishes', id)); dirty.delete(id); } catch (er) { alert('ما انحذف.'); }
+    }
+    else if (b.dataset.move) {
+      const i = dishes.indexOf(d), j = i + +b.dataset.move, other = dishes[j]; if (!other) return;
+      const batch = F.writeBatch(db);
+      batch.update(F.doc(db, 'dishes', d.id), { order: other.order ?? j });
+      batch.update(F.doc(db, 'dishes', other.id), { order: d.order ?? i });
+      try { await batch.commit(); } catch (er) { alert('ما انحفظ الترتيب.'); }
+    }
+  };
+
+  // الطلبات (والبائع يشوف طلبات التعاون بعد)
+  const lists = {};
+  const drawOrders = () => {
+    const list = Object.values(lists).flat();
     list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     $('orders').innerHTML = list.length ? list.map(o => `<div class="order">
-      <b>طلب <span dir="ltr">${esc(o.no)}</span></b> · ${o.createdAt ? esc(new Date(o.createdAt.seconds * 1000).toLocaleString('ar-OM')) : ''}<br>
+      <b>طلب <span dir="ltr">${esc(o.no)}</span></b>${o.shop === 'collab' && sid !== 'collab' ? ' <span class="tag">تعاون</span>' : ''} · ${o.createdAt ? esc(new Date(o.createdAt.seconds * 1000).toLocaleString('ar-OM')) : ''}<br>
       ${esc(o.name)} · <a href="tel:${esc(o.phone)}" dir="ltr">${esc(o.phone)}</a>${o.email ? ` · <span dir="ltr">${esc(o.email)}</span>` : ''}
       <ul>${(o.items || []).map(x => `<li>${x.q} × ${esc(x.name)}${x.vt ? ' (' + esc(x.vt) + ')' : ''}${x.opts?.length ? ' [' + esc(x.opts.join(' / ')) + ']' : ''} = ${omr(x.p * x.q)}</li>`).join('')}</ul>
       <b>المجموع: ${omr(o.total)}</b> · ${o.pay === 'transfer' ? 'الإيصال مرفوع' : 'الإيصال في انستقرام'}
       ${o.receipt ? `<img src="${o.receipt}" alt="إيصال الدفع" data-big="1">` : ''}
     </div>`).join('') : '<p>ما في طلبات للحين.</p>';
-  }, e => { console.error(e); $('orders').innerHTML = '<p>ما قدرنا نجيب الطلبات.</p>'; }));
+  };
+  const watch = shopId => shopUnsub.push(F.onSnapshot(F.query(F.collection(db, 'orders'), F.where('shop', '==', shopId)), snap => {
+    lists[shopId] = []; snap.forEach(d => lists[shopId].push({ id: d.id, ...d.data() })); drawOrders();
+  }, e => { console.error(e); if (shopId === sid) $('orders').innerHTML = '<p>ما قدرنا نجيب الطلبات.</p>'; }));
+  watch(sid);
+  if (sid !== 'collab') watch('collab');
   $('orders').onclick = e => { const i = e.target.closest('img[data-big]'); if (i) { $('bigImg').src = i.src; $('big').showModal(); } };
 }
 
 function setupAdmin() {
-  $('rs').innerHTML = shops.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  $('rs').innerHTML = shops.filter(s => !s.collab).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
   unsub.push(F.onSnapshot(F.collection(db, 'roles'), snap => {
     const rows = []; snap.forEach(d => rows.push([d.id, d.data().shop]));
     $('roles').innerHTML = rows.length ? rows.map(([e, s]) => `<div class="row" style="border-top:1px solid var(--line);padding:8px 0"><span style="flex:1" dir="ltr">${esc(e)}</span><span>${esc(shops.find(x => x.id === s)?.name || s)}</span><button type="button" class="alt" data-del="${esc(e)}">احذف</button></div>`).join('') : '<p>ما في بائعين للحين.</p>';
@@ -154,4 +258,23 @@ function setupAdmin() {
     if (!confirm('تحذفين ' + b.dataset.del + '؟')) return;
     try { await F.deleteDoc(F.doc(db, 'roles', b.dataset.del)); } catch (er) {}
   };
+}
+
+// تصغير الصورة قبل حفظها في Firestore
+function shrink(file, max, limit) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      let w = img.width, h = img.height;
+      if (Math.max(w, h) > max) { const r = max / Math.max(w, h); w = Math.round(w * r); h = Math.round(h * r); }
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      let q = 0.8, out = c.toDataURL('image/jpeg', q);
+      while (out.length > limit && q > 0.3) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+      URL.revokeObjectURL(img.src);
+      out.length > limit * 1.5 ? rej(new Error('big')) : res(out);
+    };
+    img.onerror = () => rej(new Error('img'));
+    img.src = URL.createObjectURL(file);
+  });
 }

@@ -30,8 +30,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--tom);outline-of
 .warn{background:light-dark(#fff1d6,#3a2a08);border:2px solid var(--tom);border-radius:12px;padding:10px 12px;font-weight:700}
 .ok{color:#2a9d8f;font-weight:700}
 .msg{min-height:1.5em;font-weight:700}
-.prod{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
-.prod img{width:64px;height:64px;object-fit:cover;border-radius:50%}
+.prod{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:start;padding:14px 0;border-top:1px solid var(--line)}
+.prod img{width:84px;height:84px;object-fit:cover;border-radius:50%;display:block}
+.prod label{font-size:14px;margin-top:8px}
+.prod input[type=text],.prod input[type=number]{min-height:42px}
 .prod h3{margin:0 0 6px;font-size:18px}
 .sw{display:inline-flex;align-items:center;gap:8px;font-weight:700;margin:4px 12px 4px 0}
 .sw input{width:22px;height:22px;accent-color:var(--tom)}
@@ -71,6 +73,7 @@ dialog img{max-width:100%;display:block}
     <h2>بيانات المحل</h2>
     <section>
       <p class="warn" id="emailWarn" hidden>إيميل الطلبات الحالي مو إيميل حقيقي، فالطلبات ما بتوصلك بالإيميل. غيّره لإيميلك، والطلبات تظهر لك تحت في كل الأحوال.</p>
+      <p id="collabBox" hidden><label class="sw"><input type="checkbox" id="collabOn">إظهار قسم التعاون في الموقع</label> <span class="msg" id="cmsg"></span><br><small>أضيفي أطباق التعاون تحت، وطلباتها توصل للمحلين ثنينهم.</small></p>
       <form id="sf">
         <label for="se">الإيميل اللي توصله الطلبات</label><input type="email" id="se" required>
         <label for="st">رقم التحويل اللي يشوفه الزبون</label><input type="text" id="st" inputmode="numeric" required maxlength="19">
@@ -79,7 +82,7 @@ dialog img{max-width:100%;display:block}
       </form>
     </section>
 
-    <h2>المنتجات اليوم</h2>
+    <h2>المنيو والتوفر</h2>
     <section id="prods"></section>
 
     <h2>الطلبات</h2>
