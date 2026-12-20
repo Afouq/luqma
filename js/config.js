@@ -20,7 +20,7 @@ export const SHOPS = {
 
 // 4) EmailJS لإرسال إيميل الطلب للبائع (مجاني)
 export const EMAILJS = {
-  publicKey: "ضعي_publicKey",
+  publicKey: "Vp3OPPR_ADfB0HfCc",
   serviceId: "luqma_mail",
   templateId: "ضعي_templateId"
 };
