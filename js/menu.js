@@ -25,3 +25,9 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','
 // حالات الطلب، والمتابعة برقم هاتف المشتري: track/{آخر 8 أرقام}/o/{رقم الطلب}
 export const STATUSES = { new: 'وصل الطلب', preparing: 'قيد التحضير', ready: 'جاهز', done: 'تم التسليم', cancelled: 'ملغي' };
 export const trackPhone = phone => String(phone).replace(/\D/g, '').slice(-8);
+// وقت الجاهزية "16:00" → "الساعة 4:00 PM"
+export const readyText = r => {
+  const m = /^(\d{2}):(\d{2})$/.exec(r || ''); if (!m) return '';
+  const h = +m[1];
+  return `الساعة ${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`;
+};

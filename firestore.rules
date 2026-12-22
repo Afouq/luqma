@@ -14,6 +14,8 @@ service cloud.firestore {
     }
     function validShop(s) { return s in ['cookiezu', 'rudsfork', 'collab']; }
     function validStatus(x) { return x in ['new', 'preparing', 'ready', 'done', 'cancelled']; }
+    // وقت الجاهزية بالساعة، مثل 16:00، أو فاضي
+    function validReady(d) { return !('ready' in d) || (d.ready is string && d.ready.matches('^(([01][0-9]|2[0-3]):[0-5][0-9])?$')); }
     function validDish(d) {
       return validShop(d.shop)
         && d.name is string && d.name.size() > 0 && d.name.size() <= 80
@@ -100,29 +102,32 @@ service cloud.firestore {
         && (request.resource.data.receipt == null || request.resource.data.receipt.size() < 900000);
       allow read: if canManage(resource.data.shop) || (resource.data.shop == 'collab' && isSeller())
         || (signedIn() && 'uid' in resource.data && resource.data.uid == request.auth.uid);
-      // البائع يغيّر حالة الطلب بس
+      // البائع يغيّر حالة الطلب ووقت الجاهزية بس
       allow update: if (canManage(resource.data.shop) || (resource.data.shop == 'collab' && isSeller()))
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-        && validStatus(request.resource.data.status);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'ready'])
+        && validStatus(request.resource.data.status)
+        && validReady(request.resource.data);
       allow delete: if isAdmin();
     }
 
     // متابعة الطلب برقم الهاتف: track/{آخر 8 أرقام}/o/{رقم الطلب}
-    // اللي يعرف الرقم يشوف رقم الطلب والمحل والحالة وأسماء الأطباق بس، بدون اسم ولا إيصال، وما أحد يقدر يعرض كل الأرقام
+    // اللي يعرف الرقم يشوف رقم الطلب والمحل والحالة ووقت الجاهزية وأسماء الأطباق بس، بدون اسم ولا إيصال، وما أحد يقدر يعرض كل الأرقام
     match /track/{phone}/o/{no} {
       allow read: if phone.matches('^[0-9]{8}$');
       allow create: if phone.matches('^[0-9]{8}$')
-        && request.resource.data.keys().hasOnly(['no', 'shop', 'status', 'at', 'oid', 'items'])
+        && request.resource.data.keys().hasOnly(['no', 'shop', 'status', 'at', 'oid', 'items', 'ready'])
+        && validReady(request.resource.data)
         && request.resource.data.no == no
         && validShop(request.resource.data.shop)
         && request.resource.data.at == request.time
         && (!('items' in request.resource.data) || (request.resource.data.items is list && request.resource.data.items.size() <= 40))
         && (request.resource.data.status == 'new'
             || ((canManage(request.resource.data.shop) || (request.resource.data.shop == 'collab' && isSeller())) && validStatus(request.resource.data.status)));
-      // البائع يغيّر الحالة بس
+      // البائع يغيّر الحالة ووقت الجاهزية بس
       allow update: if (canManage(resource.data.shop) || (resource.data.shop == 'collab' && isSeller()))
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'at'])
-        && validStatus(request.resource.data.status);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'at', 'ready'])
+        && validStatus(request.resource.data.status)
+        && validReady(request.resource.data);
       allow delete: if isAdmin();
     }
 

@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc, STATUSES, trackPhone } from './menu.js?v=30';
-import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=30';
+import { shops, pid, omr, esc, STATUSES, trackPhone, readyText } from './menu.js?v=33';
+import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=33';
 
 
 const SITE = 'لقمة هنية';
@@ -425,7 +425,7 @@ async function trackLookup() {
     out.innerHTML = l.slice(0, 10).map(t => {
       const s = shops.find(x => x.id === t.shop);
       const rate = t.status === 'done' && t.oid && Array.isArray(t.items) ? `<div class="rate"><b>قيّم طلبك:</b>${t.items.map(x => `<div class="rrow"><span>${esc(x.name)}</span>${rated(t.oid, x.pid) ? '<span>شكرًا على تقييمك ✓</span>' : `<span class="rs" role="group" aria-label="تقييم ${esc(x.name)}">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-rate="${n}" data-oid="${esc(t.oid)}" data-pid="${esc(x.pid)}" aria-label="${n} من 5">★</button>`).join('')}</span>`}</div>`).join('')}</div>` : '';
-      return `<div class="box" style="margin-top:10px"><b dir="ltr">${esc(t.no)}</b> · <bdi>${esc(s ? s.name : '')}</bdi><br>الحالة: <b>${esc(STATUSES[t.status] || STATUSES.new)}</b>${t.at ? `<br><small>آخر تحديث: ${esc(new Date(t.at.seconds * 1000).toLocaleString('ar-OM'))}</small>` : ''}${rate}</div>`;
+      return `<div class="box" style="margin-top:10px"><b dir="ltr">${esc(t.no)}</b> · <bdi>${esc(s ? s.name : '')}</bdi><br>الحالة: <b>${esc(STATUSES[t.status] || STATUSES.new)}</b>${readyText(t.ready) && !['done', 'cancelled'].includes(t.status) ? `<br>يكون جاهز: <b>${esc(readyText(t.ready))}</b>` : ''}${t.at ? `<br><small>آخر تحديث: ${esc(new Date(t.at.seconds * 1000).toLocaleString('ar-OM'))}</small>` : ''}${rate}</div>`;
     }).join('');
   } catch (e) { console.warn(e); msg.textContent = e.code === 'permission-denied' ? 'متابعة الطلب للحين ما اشتغلت في الموقع. تواصل مع المحل.' : 'ما قدرنا نجيب حالة الطلب، حاول مرة ثانية.'; }
 }
