@@ -179,7 +179,7 @@ function openShop(sid) {
   drawProds();
 
   const card = el => el.closest('.prod');
-  const patch = async (id, data) => { try { await F.updateDoc(F.doc(db, 'dishes', id), data); } catch (er) { console.error(er); alert('ما انحفظ التغيير.'); } };
+  const patch = async (id, data) => { try { await F.updateDoc(F.doc(db, 'dishes', id), data); return true; } catch (er) { console.error(er); alert('ما انحفظ التغيير. تأكد إن إيميلك مضاف كبائع لهذا المحل.'); return false; } };
   const collect = c => {
     const name = c.querySelector('[data-f=name]').value.trim();
     const note = c.querySelector('[data-f=note]').value.trim();
@@ -203,15 +203,21 @@ function openShop(sid) {
     return { name, note, v, o, x };
   };
 
-  $('prods').oninput = e => { const c = card(e.target); if (c && !e.target.dataset.k) dirty.add(c.dataset.id); };
+  $('prods').oninput = e => { const c = card(e.target); if (c && !e.target.dataset.k && !e.target.dataset.photo) dirty.add(c.dataset.id); };
   $('prods').onchange = async e => {
     const t = e.target, c = card(t); if (!c) return;
     const id = c.dataset.id;
     if (t.dataset.photo) {
       const f = t.files[0]; if (!f) return;
       const msg = c.querySelector('[data-msg]'); msg.textContent = 'جاري رفع الصورة...';
-      try { const url = await shrink(f, 600, 180000); await patch(id, { img: url }); msg.textContent = 'انحفظت الصورة ✓'; }
-      catch (er) { msg.textContent = 'ما قدرنا نرفع الصورة.'; }
+      t.value = '';
+      let url;
+      try { url = await shrink(f, 600, 180000); }
+      catch (er) { msg.textContent = 'ما قدرنا نقرا الصورة. جرب صورة ثانية بصيغة JPG أو PNG، أو صوّر الشاشة وارفعها.'; return; }
+      if (await patch(id, { img: url })) {
+        const im = c.querySelector('.prod > div > img'); if (im) { im.src = url; im.removeAttribute('style'); }
+        msg.textContent = 'انحفظت الصورة ✓ وتغيّرت في الموقع';
+      } else msg.textContent = 'ما انحفظت الصورة.';
       return;
     }
     if (!t.dataset.k) return;
