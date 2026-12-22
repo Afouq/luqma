@@ -74,7 +74,8 @@ const card = (s, p) => {
   const id = p.id, st = state(id);
   return `<article class="card${st.ok ? '' : ' off'}"><div class="pic"><img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy"></div><div class="body"><h3>${esc(p.name)}</h3>${p.note ? `<div>${esc(p.note)}</div>` : ''}
   ${(p.v || []).length > 1 ? `<div class="opts"><div>${p.v.map((v, j) => `<label><input type="radio" name="v-${id}" value="${j}" ${j ? '' : 'checked'}>${esc(v.t)} = <b>${esc(v.l)}</b></label>`).join('')}</div></div>` : `<div class="price">${esc(p.v[0].l)}${p.v[0].t ? ' ' + esc(p.v[0].t) : ''}</div>`}
-  ${(p.o || []).map((g, k) => `<div class="opts"><b>${esc(g.t)}</b><div>${g.i.map(x => (g.r || []).includes(x) ? `<label class="fixed"><input type="checkbox" data-g="${k}" value="${esc(x)}" checked disabled>${esc(x)} <small>(أساسي)</small></label>` : `<label><input type="checkbox" data-g="${k}" value="${esc(x)}">${esc(x)}</label>`).join('')}</div></div>`).join('')}
+  ${(() => { const req = (p.o || []).flatMap(g => g.i.filter(x => (g.r || []).includes(x))); return req.length ? `<div class="has">يحتوي هذا الطبق على: ${req.map(esc).join('، ')}</div>` : ''; })()}
+      ${(p.o || []).map((g, k) => { const free = g.i.filter(x => !(g.r || []).includes(x)); return free.length ? `<div class="opts"><b>${esc(g.t)}</b><div>${free.map(x => `<label><input type="checkbox" data-g="${k}" value="${esc(x)}">${esc(x)}</label>`).join('')}</div></div>` : ''; }).join('')}
   ${(p.x || []).length ? `<div class="opts"><b>إضافات</b><div>${p.x.map((x, m) => `<label><input type="checkbox" data-x="${m}">${esc(x.t)} <b>+${Number(x.p).toFixed(3)}</b></label>`).join('')}</div></div>` : ''}
   ${st.ok ? (st.left != null ? `<div class="stock">باقي ${st.left}</div>` : '') : `<div class="stock">${st.why}</div>`}
   <button type="button" data-add="${s.id}:${esc(id)}" ${st.ok ? '' : 'disabled'}>${st.ok ? 'أضف للسلة' : st.why}</button></div></article>`;

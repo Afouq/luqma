@@ -110,7 +110,7 @@ function openShop(sid) {
           <label>الأحجام والأسعار (بالريال)</label>
           <div data-sizes="1">${(d.v || []).map(v => sizeRow(v)).join('')}</div>
           <button type="button" class="alt" data-addsize="1">+ حجم</button>
-          <label>خيارات بدون سعر (اختياري). الخانة الأخيرة للخيار اللي يكون دايمًا موجود وما يقدر الزبون يشيله</label>
+          <label>خيارات بدون سعر (اختياري). في الخانة الأخيرة اكتب الإلزامي منها: ما يطلع للمشتري كخيار، وينكتب «يحتوي هذا الطبق على»</label>
           <div data-groups="1">${(d.o || []).map(g => groupRow('r' in g ? g : { ...g, r: ((s.products.find((p, i) => pid(sid, i) === d.id)?.o || []).find(b => b.t === g.t)?.r || []) })).join('')}</div>
           <button type="button" class="alt" data-addgroup="1">+ مجموعة خيارات</button>
           <label>إضافات بسعر (اختياري)</label>
@@ -129,7 +129,7 @@ function openShop(sid) {
   };
   const sizeRow = v => `<div class="row" data-size="1" data-l="${esc(v.l || '')}" data-p0="${v.p ?? ''}" style="margin:4px 0"><input type="text" data-st="1" placeholder="الحجم (مثل صغير)" value="${esc(v.t || '')}" style="flex:2 1 140px"><input type="number" data-sp="1" min="0" step="0.001" placeholder="السعر" value="${v.p ?? ''}" style="flex:1 1 90px"><button type="button" class="alt" data-rm="1" aria-label="احذف">×</button></div>`;
   const extraRow = x => `<div class="row" data-extra="1" style="margin:4px 0"><input type="text" data-xt="1" placeholder="الإضافة (مثل صوص زيادة)" value="${esc(x.t || '')}" style="flex:2 1 140px"><input type="number" data-xp="1" min="0" step="0.001" placeholder="السعر" value="${x.p ?? ''}" style="flex:1 1 90px"><button type="button" class="alt" data-rm="1" aria-label="احذف">×</button></div>`;
-  const groupRow = g => `<div class="row" data-group="1" style="margin:4px 0"><input type="text" data-gt="1" placeholder="عنوان (مثل الصوص)" value="${esc(g.t || '')}" style="flex:1 1 120px"><input type="text" data-gi="1" placeholder="الخيارات، بينها فاصلة" value="${esc((g.i || []).join('، '))}" style="flex:2 1 180px"><input type="text" data-gr="1" placeholder="دايمًا موجود (اختياري)، بينها فاصلة" title="خيارات تكون مختارة دايمًا وما يقدر الزبون يشيلها" value="${esc((g.r || []).join('، '))}" style="flex:2 1 180px"><button type="button" class="alt" data-rm="1" aria-label="احذف">×</button></div>`;
+  const groupRow = g => `<div class="row" data-group="1" style="margin:4px 0"><input type="text" data-gt="1" placeholder="عنوان (مثل الصوص)" value="${esc(g.t || '')}" style="flex:1 1 120px"><input type="text" data-gi="1" placeholder="الخيارات، بينها فاصلة" value="${esc((g.i || []).join('، '))}" style="flex:2 1 180px"><input type="text" data-gr="1" placeholder="الإلزامي منها (اختياري)، بينها فاصلة" title="الإلزامي ما يطلع للمشتري كخيار، ينكتب تحت: يحتوي هذا الطبق على" value="${esc((g.r || []).join('، '))}" style="flex:2 1 180px"><button type="button" class="alt" data-rm="1" aria-label="احذف">×</button></div>`;
 
   async function seed() {
     seeded = true;
