@@ -106,11 +106,13 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // متابعة الطلب: المشتري يقرأ برقم الطلب ورقم الهاتف بس (ما يقدر يعرض كل الطلبات)
-    match /track/{key} {
-      allow get: if true;
-      allow list: if false;
-      allow create: if request.resource.data.keys().hasOnly(['no', 'shop', 'status', 'at'])
+    // متابعة الطلب برقم الهاتف: track/{آخر 8 أرقام}/o/{رقم الطلب}
+    // اللي يعرف الرقم يشوف رقم الطلب والمحل والحالة بس، بدون اسم ولا إيصال، وما أحد يقدر يعرض كل الأرقام
+    match /track/{phone}/o/{no} {
+      allow read: if phone.matches('^[0-9]{8}$');
+      allow create: if phone.matches('^[0-9]{8}$')
+        && request.resource.data.keys().hasOnly(['no', 'shop', 'status', 'at'])
+        && request.resource.data.no == no
         && validShop(request.resource.data.shop)
         && request.resource.data.at == request.time
         && (request.resource.data.status == 'new'

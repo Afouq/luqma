@@ -22,6 +22,6 @@ export const pid = (shopId, i) => shopId + '-' + i;
 export const omr = n => Number(n).toFixed(3) + ' ر.ع';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-// حالات الطلب ومفتاح المتابعة (رقم الطلب + رقم الهاتف، عشان ما أحد يشوف حالة طلب غيره برقم الطلب بس)
+// حالات الطلب، والمتابعة برقم هاتف المشتري: track/{آخر 8 أرقام}/o/{رقم الطلب}
 export const STATUSES = { new: 'وصل الطلب', preparing: 'قيد التحضير', ready: 'جاهز', done: 'تم التسليم', cancelled: 'ملغي' };
-export const trackKey = (no, phone) => String(no).toUpperCase() + '-' + String(phone).replace(/\D/g, '').slice(-8);
+export const trackPhone = phone => String(phone).replace(/\D/g, '').slice(-8);

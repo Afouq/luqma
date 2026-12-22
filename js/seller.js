@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc, STATUSES, trackKey } from './menu.js?v=28';
-import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=28';
+import { shops, pid, omr, esc, STATUSES, trackPhone } from './menu.js?v=30';
+import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=30';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = id => document.getElementById(id);
@@ -306,7 +306,7 @@ function openShop(sid) {
     try {
       const b = F.writeBatch(db);
       b.update(F.doc(db, 'orders', sel.dataset.status), { status });
-      b.set(F.doc(db, 'track', trackKey(sel.dataset.no, sel.dataset.phone)), { no: sel.dataset.no, shop: sel.dataset.shop, status, at: F.serverTimestamp() });
+      b.set(F.doc(db, 'track', trackPhone(sel.dataset.phone), 'o', sel.dataset.no), { no: sel.dataset.no, shop: sel.dataset.shop, status, at: F.serverTimestamp() });
       await b.commit(); m.textContent = 'انحفظ ✓';
     } catch (er) { console.error(er); m.textContent = 'ما انحفظ. تأكد إن قواعد قاعدة البيانات الجديدة منشورة.'; }
   };
