@@ -21,8 +21,7 @@ nav .wrap{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px m
 nav b,nav a.brand{font:28px/1 Lalezar,Tajawal,sans-serif;font-weight:400;margin-inline-end:auto;padding:4px 0}
 nav a.brand:hover,nav a.brand:focus-visible{background:none;color:var(--ink)}
 /* صفحة كل محل بهويته */
-:root[data-shop=cookiezu]{color-scheme:light;--bg:#f6f0fa;--sun:#cbb7dc;--ink:#2e1428;--soft:#62485a;--card:#fff;--line:#e3d6ee;--tom:#5b2a4f}
-:root[data-shop=rudsfork]{color-scheme:light;--bg:#fbf6ee;--sun:#f4e6cf;--ink:#3d1119;--soft:#6e4b4f;--card:#fffdf9;--line:#ead9c1;--tom:#6b1e2c}
+:root[data-shop]{color-scheme:light;--sun:var(--c1);--ink:var(--c2);--bg:var(--c3);--tom:var(--c2);--card:#fff;--soft:color-mix(in srgb,var(--c2) 70%,#fff);--line:color-mix(in srgb,var(--c1) 55%,#fff)}
 :root[data-shop] header.band:not(.shophero){display:none}
 .shophero{background:var(--sun);text-align:center}
 .shophero .wrap{display:flex;flex-direction:column;align-items:center}
@@ -168,6 +167,6 @@ form input[type=text],form input[type=tel],form input[type=email],form input[typ
   <div class="dx" id="cartBody"></div>
 </dialog>
 
-<script type="module" src="js/store.js?v=21"></script>
+<script type="module" src="js/store.js?v=22"></script>
 </body>
 </html>

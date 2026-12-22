@@ -73,11 +73,15 @@ dialog img{max-width:100%;display:block}
 
     <h2>بيانات المحل</h2>
     <section>
-      <p class="warn" id="emailWarn" hidden>إيميل الطلبات الحالي مو إيميل حقيقي، فالطلبات ما بتوصلك بالإيميل. غيّره لإيميلك، والطلبات تظهر لك تحت في كل الأحوال.</p>
+      <p class="warn" id="emailWarn" hidden>إيميل الطلبات الحالي ليس إيميل حقيقي، فالطلبات ما بتوصلك بالإيميل. غيّره لإيميلك، والطلبات تظهر لك تحت في كل الأحوال.</p>
       <p id="collabBox" hidden><label class="sw"><input type="checkbox" id="collabOn">إظهار قسم التعاون في الموقع</label> <span class="msg" id="cmsg"></span><br><small>أضيفي أطباق التعاون تحت، وطلباتها توصل للمحلين ثنينهم.</small></p>
       <form id="sf">
         <label for="se">الإيميل اللي توصله الطلبات</label><input type="email" id="se" required>
         <label for="st">رقم التحويل اللي يشوفه الزبون</label><input type="text" id="st" inputmode="numeric" required maxlength="19">
+        <label>شعار المحل (يطلع في صفحة المحل)</label>
+        <div class="row" style="align-items:center;gap:12px"><img id="slogo" alt="" style="width:96px;height:96px;object-fit:contain;border-radius:50%;border:2px solid var(--ink);background:#fff" hidden><label class="sw" style="cursor:pointer">📷 ارفع الشعار<input type="file" id="slogoIn" accept="image/*" hidden></label><button type="button" class="alt" id="slogoRm">شيل الشعار</button></div>
+        <label>ألوان صفحة المحل</label>
+        <div class="row" style="gap:14px;flex-wrap:wrap"><label class="sw">لون الرأس <input type="color" id="sc1"></label><label class="sw">لون الكتابة <input type="color" id="sc2"></label><label class="sw">لون الخلفية <input type="color" id="sc3"></label></div>
         <p class="msg" id="smsg"></p>
         <button type="submit">احفظ</button>
       </form>
@@ -105,6 +109,6 @@ dialog img{max-width:100%;display:block}
   </div>
 </main>
 <dialog id="big"><img id="bigImg" alt="إيصال الدفع"><div class="row" style="padding:10px"><button type="button" id="bigClose">إغلاق</button></div></dialog>
-<script type="module" src="js/seller.js?v=19"></script>
+<script type="module" src="js/seller.js?v=22"></script>
 </body>
 </html>

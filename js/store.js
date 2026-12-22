@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc } from './menu.js?v=19';
-import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=19';
+import { shops, pid, omr, esc } from './menu.js?v=22';
+import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=22';
 
 
 const SITE = 'لقمه هنيه';
@@ -38,7 +38,7 @@ async function initFirebase() {
   });
   fs.onSnapshot(fs.doc(db, 'settings', 'collab'), d => { collabOn = d.exists() && d.data().on === true; render(); });
   fs.onSnapshot(fs.collection(db, 'shops'), snap => {
-    snap.forEach(d => shopInfo[d.id] = d.data());
+    snap.forEach(d => shopInfo[d.id] = d.data()); applyTheme(); render();
   });
 }
 
@@ -84,12 +84,21 @@ const card = (s, p) => {
 // صفحة محل واحد بهويته: ?shop=cookiezu أو ?shop=rudsfork
 const only = (() => { const q = new URLSearchParams(location.search).get('shop'); return shops.some(s => s.id === q && !s.collab) ? q : null; })();
 if (only) { const s0 = shops.find(s => s.id === only); document.documentElement.dataset.shop = only; document.title = s0.name + ' · ' + SITE; }
-const shopHero = s => `<header class="band shophero"><div class="wrap">${s.logo ? `<img src="${esc(s.logo)}" alt="شعار ${esc(s.name)}">` : ''}<h1><bdi>${esc(s.name)}</bdi></h1>${s.handle ? `<div class="handle" dir="ltr">@${esc(s.handle)}</div>` : ''}${(s.bio || []).map(b => `<p>${esc(b)}</p>`).join('')}${s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a>` : ''}</div></header>`;
+// ألوان المحل وشعاره: من لوحة البائع، وإذا ما حددها نستخدم الافتراضي
+const isHex = c => /^#[0-9a-fA-F]{6}$/.test(c || '');
+const logoOf = s => (shopInfo[s.id] || {}).logo || s.logo;
+function applyTheme() {
+  if (!only) return;
+  const s = shops.find(x => x.id === only), i = shopInfo[only] || {}, t = s.theme || {}, r = document.documentElement.style;
+  ['c1', 'c2', 'c3'].forEach(k => r.setProperty('--' + k, isHex(i[k]) ? i[k] : (t[k] || '')));
+}
+applyTheme();
+const shopHero = s => `<header class="band shophero"><div class="wrap">${logoOf(s) ? `<img src="${esc(logoOf(s))}" alt="شعار ${esc(s.name)}">` : ''}<h1><bdi>${esc(s.name)}</bdi></h1>${s.handle ? `<div class="handle" dir="ltr">@${esc(s.handle)}</div>` : ''}${(s.bio || []).map(b => `<p>${esc(b)}</p>`).join('')}${s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a>` : ''}</div></header>`;
 function render() {
   if (only) { const s = shops.find(x => x.id === only); document.getElementById('shops').innerHTML = shopHero(s) + `<section class="band shop" id="${s.id}"><div class="wrap"><div class="grid">${productsOf(s).map(p => card(s, p)).join('')}</div></div></section>`; count(); return; }
   document.getElementById('shops').innerHTML = shops.filter(s => !s.collab || (collabOn && live[s.id]?.length)).map(s => `
   <section class="band shop" id="${s.id}"><div class="wrap">
-    <div class="shophead"><div>${s.logo ? `<img class="logo" src="${esc(s.logo)}" alt="شعار ${esc(s.name)}">` : ''}<h2><bdi>${esc(s.name)}</bdi></h2>${s.handle ? `<div class="handle">@${esc(s.handle)}</div>` : ''}${s.about ? `<p class="about">${esc(s.about)}</p>` : ''}</div>
+    <div class="shophead"><div>${logoOf(s) ? `<img class="logo" src="${esc(logoOf(s))}" alt="شعار ${esc(s.name)}">` : ''}<h2><bdi>${esc(s.name)}</bdi></h2>${s.handle ? `<div class="handle">@${esc(s.handle)}</div>` : ''}${s.about ? `<p class="about">${esc(s.about)}</p>` : ''}</div>
     ${s.collab ? '' : `<a class="ig" href="?shop=${s.id}">صفحة المحل</a>`}${s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a>` : ''}</div>
     <div class="grid">${productsOf(s).map(p => card(s, p)).join('')}</div>
   </div></section>`).join('');

@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc } from './menu.js?v=19';
-import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=19';
+import { shops, pid, omr, esc } from './menu.js?v=22';
+import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=22';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = id => document.getElementById(id);
@@ -84,14 +84,26 @@ function openShop(sid) {
     const v = { ...SHOPS[sid], ...(d.exists() ? d.data() : {}) };
     $('se').value = v.email || ''; $('st').value = v.transfer || '';
     $('emailWarn').hidden = validEmail(v.email);
+    const t = s.theme || {}, hex = c => /^#[0-9a-fA-F]{6}$/.test(c || '');
+    ['c1', 'c2', 'c3'].forEach(k => $('s' + k).value = hex(v[k]) ? v[k] : (t[k] || '#ffffff'));
+    logoData = v.logo || null; showLogo();
   }));
+  let logoData = null;
+  const showLogo = () => { const src = logoData || s.logo; $('slogo').hidden = !src; if (src) $('slogo').src = src; $('slogoRm').hidden = !logoData; };
+  $('slogoIn').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    $('smsg').textContent = 'جاري تجهيز الشعار...';
+    try { logoData = await logoImg(f); showLogo(); $('smsg').textContent = 'اضغط «احفظ» عشان ينحفظ الشعار.'; }
+    catch (er) { $('smsg').textContent = 'الصورة كبيرة أو ما تنقرا، جرب صورة ثانية.'; }
+  };
+  $('slogoRm').onclick = () => { logoData = null; showLogo(); $('smsg').textContent = 'اضغط «احفظ» عشان ينشال الشعار.'; };
   $('sf').onsubmit = async e => {
     e.preventDefault();
     const email = $('se').value.trim(), transfer = $('st').value.trim();
     if (!validEmail(email)) return $('smsg').textContent = 'اكتب إيميل صحيح.';
     if (!transfer) return $('smsg').textContent = 'اكتب رقم التحويل.';
-    try { await F.setDoc(F.doc(db, 'shops', sid), { email, transfer }); $('smsg').textContent = 'انحفظ ✓'; }
-    catch (er) { $('smsg').textContent = 'ما انحفظ. تأكدي إن حسابك مربوط بهذا المحل.'; }
+    try { await F.setDoc(F.doc(db, 'shops', sid), { email, transfer, logo: logoData, c1: $('sc1').value, c2: $('sc2').value, c3: $('sc3').value }); $('smsg').textContent = 'انحفظ ✓'; }
+    catch (er) { $('smsg').textContent = 'ما انحفظ. تأكد إن حسابك مربوط بهذا المحل، وإن قواعد قاعدة البيانات الجديدة منشورة.'; }
   };
 
   // المنيو: الأطباق في Firestore (dishes)، وأول مرة تنسخ من المنيو الأصلي
@@ -282,6 +294,25 @@ function setupAdmin() {
     if (!confirm('تحذفين ' + b.dataset.del + '؟')) return;
     try { await F.deleteDoc(F.doc(db, 'roles', b.dataset.del)); } catch (er) {}
   };
+}
+
+// الشعار: نحافظ على وضوحه (PNG لو صغير، وإلا JPEG بجودة عالية)، أقصى 512 بكسل
+function logoImg(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      let w = img.width, h = img.height, max = 512;
+      if (Math.max(w, h) > max) { const r = max / Math.max(w, h); w = Math.round(w * r); h = Math.round(h * r); }
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
+      let out = c.toDataURL('image/png');
+      if (out.length > 300000) { let q = 0.95; out = c.toDataURL('image/jpeg', q); while (out.length > 300000 && q > 0.6) { q -= 0.05; out = c.toDataURL('image/jpeg', q); } }
+      URL.revokeObjectURL(img.src);
+      out.length > 350000 ? rej(new Error('big')) : res(out);
+    };
+    img.onerror = () => rej(new Error('img'));
+    img.src = URL.createObjectURL(file);
+  });
 }
 
 // تصغير الصورة قبل حفظها في Firestore

@@ -47,13 +47,17 @@ service cloud.firestore {
       allow update: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
     }
 
-    // بيانات المحل (إيميل الطلبات ورقم التحويل): الكل يقرأ، البائع يعدل محله
+    // بيانات المحل (إيميل الطلبات ورقم التحويل والشعار والألوان): الكل يقرأ، البائع يعدل محله
     match /shops/{shop} {
       allow read: if true;
       allow write: if validShop(shop) && canManage(shop)
-        && request.resource.data.keys().hasOnly(['email', 'transfer'])
+        && request.resource.data.keys().hasOnly(['email', 'transfer', 'logo', 'c1', 'c2', 'c3'])
         && request.resource.data.email is string && request.resource.data.email.size() < 100
-        && request.resource.data.transfer is string && request.resource.data.transfer.size() < 20;
+        && request.resource.data.transfer is string && request.resource.data.transfer.size() < 20
+        && (!('logo' in request.resource.data) || request.resource.data.logo == null || (request.resource.data.logo is string && request.resource.data.logo.size() < 400000))
+        && (!('c1' in request.resource.data) || request.resource.data.c1.matches('^#[0-9a-fA-F]{6}$'))
+        && (!('c2' in request.resource.data) || request.resource.data.c2.matches('^#[0-9a-fA-F]{6}$'))
+        && (!('c3' in request.resource.data) || request.resource.data.c3.matches('^#[0-9a-fA-F]{6}$'));
     }
 
     // أطباق المنيو وتوفرها
