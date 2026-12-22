@@ -22,9 +22,11 @@ async function initFirebase() {
   A = await import(FB + 'firebase-auth.js');
   auth = A.getAuth(app);
   A.onAuthStateChanged(auth, async u => {
+    const same = (user?.uid || null) === (u?.uid || null);
     user = u; profile = null;
     if (u) { try { const d = await fs.getDoc(fs.doc(db, 'customers', u.uid)); profile = d.exists() ? d.data() : null; } catch (e) {} }
     const dlg = document.getElementById('cart');
+    if (same) return;
     if (dlg.open && document.getElementById('co')) drawCheckout(document.getElementById('co').dataset.sid);
     else if (dlg.open && document.getElementById('ct').textContent === 'السلة') drawCart();
   });
@@ -138,7 +140,7 @@ function drawCheckout(sid) {
   document.getElementById('cartBody').innerHTML = `
   <form id="co" novalidate data-sid="${sid}">
     <div class="box"><b><bdi>${esc(s.name)}</bdi></b> · ${l.reduce((a, b) => a + b.q, 0)} منتج · <b>${omr(total(l))}</b></div>
-    ${!auth ? '' : user ? `<div class="box">داخل بحساب <bdi dir="ltr">${esc(user.email)}</bdi> · <button type="button" class="alt" data-logout="1" style="min-height:36px;padding:0 12px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);font:700 14px Tajawal,sans-serif;cursor:pointer">خروج</button></div>` : `
+    ${!firebaseReady ? '' : user ? `<div class="box">داخل بحساب <bdi dir="ltr">${esc(user.email)}</bdi> · <button type="button" class="alt" data-logout="1" style="min-height:36px;padding:0 12px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);font:700 14px Tajawal,sans-serif;cursor:pointer">خروج</button></div>` : `
     <label class="f">كيف تبي تكمل؟</label>
     <div class="pay">
       <label><input type="radio" name="mode" value="guest" checked><span>أكمل كزائر</span></label>
@@ -337,6 +339,7 @@ document.addEventListener('click', e => {
   if (d.checkout) drawCheckout(d.checkout);
   if (d.mine && user) drawMine();
   if (d.logout && auth) A.signOut(auth);
+  if ((d.google || d.signin || d.signup) && !auth) { const m = document.getElementById('aMsg'); if (m) m.textContent = 'لحظة، الموقع للحين يتحمّل. جرب بعد ثواني.'; }
   if (d.google && auth) A.signInWithPopup(auth, new A.GoogleAuthProvider()).catch(er => {
     if (er.code === 'auth/popup-blocked') A.signInWithRedirect(auth, new A.GoogleAuthProvider());
     else if (!/popup-closed|cancelled-popup/.test(er.code || '')) document.getElementById('aMsg').textContent = 'ما قدرنا ندخل بحساب Google.';
