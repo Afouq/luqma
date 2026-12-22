@@ -73,7 +73,7 @@ const inCart = id => cart.filter(x => x.pid === id).reduce((a, b) => a + b.q, 0)
 
 const card = (s, p) => {
   const id = p.id, st = state(id);
-  return `<article class="card${st.ok ? '' : ' off'}"><div class="pic"><img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy"></div><div class="body"><h3>${esc(p.name)}</h3>${p.note ? `<div>${esc(p.note)}</div>` : ''}
+  return `<article class="card${st.ok ? '' : ' off'}"><div class="pic"><img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy"></div><div class="body"><h3>${esc(p.name)}</h3><div class="stars" data-stars="${esc(id)}"></div>${p.note ? `<div>${esc(p.note)}</div>` : ''}
   ${(p.v || []).length > 1 ? `<div class="opts"><div>${p.v.map((v, j) => `<label><input type="radio" name="v-${id}" value="${j}" ${j ? '' : 'checked'}>${esc(v.t)} = <b>${esc(v.l)}</b></label>`).join('')}</div></div>` : `<div class="price">${esc(p.v[0].l)}${p.v[0].t ? ' ' + esc(p.v[0].t) : ''}</div>`}
   ${(() => { const req = (p.o || []).flatMap(g => g.i.filter(x => (g.r || []).includes(x))); return req.length ? `<div class="has">يحتوي هذا الطبق على: ${req.map(esc).join('، ')}</div>` : ''; })()}
       ${(() => { const html = (p.o || []).map((g, k) => { const free = g.i.filter(x => !(g.r || []).includes(x)); return free.length ? (() => { const n = Math.max(1, +g.n || 1), xp = Number(g.xp) || 0, radio = g.one && n === 1 && !xp, title = g.t === 'اختياراتك' && !g.one ? '' : esc(g.t); return `<div class="opts">${title || g.one ? `<b>${title}${g.one ? ` (اختار ${n === 1 ? 'واحد' : n}${xp ? `، وكل زيادة +${xp.toFixed(3)}` : ''})` : ''}</b>` : ''}<div>${free.map(x => `<label><input type="${radio ? 'radio' : 'checkbox'}" ${radio ? `name="g-${esc(id)}-${k}"` : ''} data-g="${k}" value="${esc(x)}">${esc(x)}</label>`).join('')}</div></div>`; })() : ''; }).join(''); return html ? `<div class="picks"><b class="ph">اختياراتك:</b>${html}</div>` : ''; })()}
@@ -96,7 +96,8 @@ function applyTheme() {
 }
 applyTheme();
 const shopHero = s => `<header class="band shophero"><div class="wrap">${logoOf(s) ? `<img src="${esc(logoOf(s))}" alt="شعار ${esc(s.name)}">` : ''}<h1><bdi>${esc(s.name)}</bdi></h1>${s.handle ? `<div class="handle" dir="ltr">@${esc(s.handle)}</div>` : ''}${(s.bio || []).map(b => `<p>${esc(b)}</p>`).join('')}${s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a>` : ''}</div></header>`;
-function render() {
+function render() { renderInner(); paintStars(); loadStars(); }
+function renderInner() {
   const cl = document.getElementById('collabLink'); if (cl) cl.hidden = !(collabOn && productsOf(shops.find(s => s.collab)).length);
   if (only) { const s = shops.find(x => x.id === only); document.getElementById('shops').innerHTML = shopHero(s) + `<section class="band shop" id="${s.id}"><div class="wrap"><div class="grid">${productsOf(s).map(p => card(s, p)).join('')}</div></div></section>`; count(); return; }
   document.getElementById('shops').innerHTML = shops.filter(s => !s.collab || (collabOn && productsOf(s).length)).map(s => `
@@ -260,13 +261,15 @@ async function submitOrder(sid, f) {
   const l = cart.filter(x => x.sid === sid);
   const order = {
     no: orderNo(), shop: sid, name, email, phone: '+968' + ph, pay,
-    items: l.map(x => ({ name: x.name, vt: x.vt, opts: x.opts, q: x.q, p: x.p })),
+    items: l.map(x => ({ pid: x.pid, name: x.name, vt: x.vt, opts: x.opts, q: x.q, p: x.p })),
+    pids: [...new Set(l.map(x => x.pid))],
     total: Math.round(total(l) * 1000) / 1000, status: 'new'
   };
   if (user && db) order.uid = user.uid;
   try {
     if (db) {
       order.receipt = pay === 'transfer' ? await compress(file) : null;
+      let oRef = null;
       await fs.runTransaction(db, async t => {
         // تنقيص الكمية للمنتجات اللي لها كمية محددة
         const need = {};
@@ -288,10 +291,12 @@ async function submitOrder(sid, f) {
         const n = (cSnap.exists() ? cSnap.data().n : 0) + 1;
         t.set(cRef, { n });
         order.no = ({ cookiezu: 'C', rudsfork: 'R', collab: 'T' }[sid] || 'X') + '-' + String(n).padStart(4, '0');
-        t.set(fs.doc(fs.collection(db, 'orders')), { ...order, createdAt: fs.serverTimestamp() });
+        oRef = fs.doc(fs.collection(db, 'orders'));
+        t.set(oRef, { ...order, createdAt: fs.serverTimestamp() });
       });
       // متابعة الطلب: لو القواعد الجديدة للحين ما انتشرت، الطلب يمشي عادي
-      fs.setDoc(fs.doc(db, 'track', trackPhone(order.phone), 'o', order.no), { no: order.no, shop: sid, status: 'new', at: fs.serverTimestamp() }).catch(e => console.warn('track', e));
+      fs.setDoc(fs.doc(db, 'track', trackPhone(order.phone), 'o', order.no), { no: order.no, shop: sid, status: 'new', at: fs.serverTimestamp(), oid: oRef.id,
+        items: [...new Map(l.map(x => [x.pid, { pid: x.pid, name: x.name }])).values()] }).catch(e => console.warn('track', e));
     }
     if (user && db) fs.setDoc(fs.doc(db, 'customers', user.uid), { name, phone: '+968' + ph }).then(() => profile = { name, phone: '+968' + ph }).catch(() => {});
     await sendEmails(order);
@@ -389,6 +394,7 @@ document.addEventListener('click', e => {
   }
   if (d.back) drawCart();
   if (d.track) trackLookup();
+  if (d.rate) rateDish(e.target.closest('[data-rate]'));
 });
 const dlg = document.getElementById('cart');
 document.getElementById('cartBtn').onclick = () => { drawCart(); dlg.showModal(); };
@@ -418,9 +424,41 @@ async function trackLookup() {
     msg.textContent = '';
     out.innerHTML = l.slice(0, 10).map(t => {
       const s = shops.find(x => x.id === t.shop);
-      return `<div class="box" style="margin-top:10px"><b dir="ltr">${esc(t.no)}</b> · <bdi>${esc(s ? s.name : '')}</bdi><br>الحالة: <b>${esc(STATUSES[t.status] || STATUSES.new)}</b>${t.at ? `<br><small>آخر تحديث: ${esc(new Date(t.at.seconds * 1000).toLocaleString('ar-OM'))}</small>` : ''}</div>`;
+      const rate = t.status === 'done' && t.oid && Array.isArray(t.items) ? `<div class="rate"><b>قيّم طلبك:</b>${t.items.map(x => `<div class="rrow"><span>${esc(x.name)}</span>${rated(t.oid, x.pid) ? '<span>شكرًا على تقييمك ✓</span>' : `<span class="rs" role="group" aria-label="تقييم ${esc(x.name)}">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-rate="${n}" data-oid="${esc(t.oid)}" data-pid="${esc(x.pid)}" aria-label="${n} من 5">★</button>`).join('')}</span>`}</div>`).join('')}</div>` : '';
+      return `<div class="box" style="margin-top:10px"><b dir="ltr">${esc(t.no)}</b> · <bdi>${esc(s ? s.name : '')}</bdi><br>الحالة: <b>${esc(STATUSES[t.status] || STATUSES.new)}</b>${t.at ? `<br><small>آخر تحديث: ${esc(new Date(t.at.seconds * 1000).toLocaleString('ar-OM'))}</small>` : ''}${rate}</div>`;
     }).join('');
   } catch (e) { console.warn(e); msg.textContent = e.code === 'permission-denied' ? 'متابعة الطلب للحين ما اشتغلت في الموقع. تواصل مع المحل.' : 'ما قدرنا نجيب حالة الطلب، حاول مرة ثانية.'; }
+}
+// التقييم: نجمة من 1 لـ 5 لكل طبق، مرة وحدة لكل طلب
+const ratedKey = 'luqma-rated';
+const rated = (oid, p) => (JSON.parse(localStorage.getItem(ratedKey) || '[]')).includes(oid + '/' + p);
+async function rateDish(btn) {
+  const { oid, pid: p } = btn.dataset, n = Number(btn.dataset.rate), row = btn.closest('.rrow');
+  row.querySelectorAll('button').forEach(b => b.disabled = true);
+  const done = msg => { const l = JSON.parse(localStorage.getItem(ratedKey) || '[]'); l.push(oid + '/' + p); localStorage.setItem(ratedKey, JSON.stringify(l.slice(-200))); row.lastElementChild.outerHTML = `<span>${msg}</span>`; delete stars[p]; };
+  try { await fs.setDoc(fs.doc(db, 'ratings', p, 'r', oid), { s: n, at: fs.serverTimestamp() }); done('شكرًا على تقييمك ✓'); loadStars(); }
+  catch (e) { console.warn(e); if (e.code === 'permission-denied') done('قيّمت هذا الطبق من قبل، أو التقييم للحين ما اشتغل'); else row.querySelectorAll('button').forEach(b => b.disabled = false); }
+}
+// متوسط النجوم تحت كل طبق
+var stars = {}, starsBusy = false;
+async function loadStars() {
+  if (!stars || !db || starsBusy || !fs.getAggregateFromServer) return;
+  const ids = [...document.querySelectorAll('[data-stars]')].map(e => e.dataset.stars).filter(id => !(id in stars));
+  if (!ids.length) return;
+  starsBusy = true;
+  await Promise.all([...new Set(ids)].map(async id => {
+    try { const a = await fs.getAggregateFromServer(fs.collection(db, 'ratings', id, 'r'), { n: fs.count(), a: fs.average('s') }); stars[id] = a.data(); }
+    catch (e) { stars[id] = { n: 0 }; }
+  }));
+  starsBusy = false;
+  paintStars();
+}
+function paintStars() {
+  if (!stars) return;
+  document.querySelectorAll('[data-stars]').forEach(e => {
+    const r = stars[e.dataset.stars];
+    e.textContent = r && r.n ? `★ ${Number(r.a).toFixed(1)} (${r.n} ${r.n === 1 ? 'تقييم' : r.n === 2 ? 'تقييمين' : r.n <= 10 ? 'تقييمات' : 'تقييم'})` : '';
+  });
 }
 document.getElementById('trackBtn').onclick = () => { drawTrack(); dlg.showModal(); };
 document.getElementById('closeCart').onclick = () => dlg.close();

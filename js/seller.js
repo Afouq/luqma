@@ -281,11 +281,18 @@ function openShop(sid) {
       ${collab.length ? `<p>وطلبات التعاون هذا الشهر: ${collab.length} طلب بمجموع ${omr(sum(collab))} (مشتركة بين المحلين).</p>` : ''}
       <p><small>المبالغ من الطلبات اللي وصلت الموقع، وتشمل الطلبات اللي للحين ما تأكد دفعها.</small></p>` : '<p>ما في طلبات للحين.</p>';
   };
+  const picked = new Set();
+  let bulkNote = '';
   const drawOrders = () => {
     drawSales();
     const list = Object.values(lists).flat();
     list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-    $('orders').innerHTML = list.length ? list.map(o => `<div class="order">
+    const day = new Date().toDateString();
+    const bar = list.length ? `<div class="bulk"><b>تغيير أكثر من طلب مرة وحدة</b>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="alt" data-pickall="today">اختار طلبات اليوم</button><button type="button" class="alt" data-pickall="all">اختار الكل</button><button type="button" class="alt" data-pickall="none">شيل الاختيار</button></div>
+      <div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><span>المختارة (<b id="pickN">${picked.size}</b>) تصير:</span><select id="bulkSt">${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}" ${k === 'ready' ? 'selected' : ''}>${v}</option>`).join('')}</select><button type="button" id="bulkGo">غيّر</button><span class="msg" id="bulkMsg">${esc(bulkNote)}</span></div></div>` : '';
+    $('orders').innerHTML = list.length ? bar + list.map(o => `<div class="order">
+      <label class="pick"><input type="checkbox" data-pick="${esc(o.id)}" data-day="${o.createdAt && new Date(o.createdAt.seconds * 1000).toDateString() === day ? 1 : 0}" ${picked.has(o.id) ? 'checked' : ''}> اختيار</label>
       <b>طلب <span dir="ltr">${esc(o.no)}</span></b>${o.shop === 'collab' && sid !== 'collab' ? ' <span class="tag">تعاون</span>' : ''} · ${o.createdAt ? esc(new Date(o.createdAt.seconds * 1000).toLocaleString('ar-OM')) : ''}<br>
       ${esc(o.name)} · <a href="tel:${esc(o.phone)}" dir="ltr">${esc(o.phone)}</a>${o.email ? ` · <span dir="ltr">${esc(o.email)}</span>` : ''}
       <ul>${(o.items || []).map(x => `<li>${x.q} × ${esc(x.name)}${x.vt ? ' (' + esc(x.vt) + ')' : ''}${x.opts?.length ? ' [' + esc(x.opts.join(' / ')) + ']' : ''} = ${omr(x.p * x.q)}</li>`).join('')}</ul>
@@ -299,18 +306,42 @@ function openShop(sid) {
   }, e => { console.error(e); if (shopId === sid) $('orders').innerHTML = '<p>ما قدرنا نجيب الطلبات.</p>'; }));
   watch(sid);
   if (sid !== 'collab') watch('collab');
+  const setStatus = (b, o, status) => {
+    b.update(F.doc(db, 'orders', o.id), { status });
+    b.set(F.doc(db, 'track', trackPhone(o.phone), 'o', o.no), { no: o.no, shop: o.shop, status, at: F.serverTimestamp() }, { merge: true });
+  };
   $('orders').onchange = async e => {
+    const pk = e.target.closest('input[data-pick]');
+    if (pk) { pk.checked ? picked.add(pk.dataset.pick) : picked.delete(pk.dataset.pick); $('pickN').textContent = picked.size; return; }
     const sel = e.target.closest('select[data-status]'); if (!sel) return;
     const m = $('orders').querySelector(`[data-smsg="${sel.dataset.status}"]`), status = sel.value;
     m.textContent = 'جاري الحفظ...';
     try {
       const b = F.writeBatch(db);
-      b.update(F.doc(db, 'orders', sel.dataset.status), { status });
-      b.set(F.doc(db, 'track', trackPhone(sel.dataset.phone), 'o', sel.dataset.no), { no: sel.dataset.no, shop: sel.dataset.shop, status, at: F.serverTimestamp() });
+      setStatus(b, Object.values(lists).flat().find(o => o.id === sel.dataset.status), status);
       await b.commit(); m.textContent = 'انحفظ ✓';
     } catch (er) { console.error(er); m.textContent = 'ما انحفظ. تأكد إن قواعد قاعدة البيانات الجديدة منشورة.'; }
   };
-  $('orders').onclick = e => { const i = e.target.closest('img[data-big]'); if (i) { $('bigImg').src = i.src; $('big').showModal(); } };
+  $('orders').onclick = async e => {
+    const i = e.target.closest('img[data-big]'); if (i) { $('bigImg').src = i.src; $('big').showModal(); return; }
+    const pa = e.target.closest('[data-pickall]');
+    if (pa) {
+      picked.clear();
+      $('orders').querySelectorAll('input[data-pick]').forEach(c => { c.checked = pa.dataset.pickall === 'all' || (pa.dataset.pickall === 'today' && c.dataset.day === '1'); if (c.checked) picked.add(c.dataset.pick); });
+      $('pickN').textContent = picked.size;
+      if (pa.dataset.pickall === 'today' && !picked.size) $('bulkMsg').textContent = 'ما في طلبات اليوم.';
+      return;
+    }
+    if (e.target.closest('#bulkGo')) {
+      const all = Object.values(lists).flat(), sel = all.filter(o => picked.has(o.id)), status = $('bulkSt').value;
+      if (!sel.length) return $('bulkMsg').textContent = 'اختاري طلب واحد على الأقل.';
+      $('bulkMsg').textContent = 'جاري الحفظ...';
+      try {
+        for (let k = 0; k < sel.length; k += 200) { const b = F.writeBatch(db); sel.slice(k, k + 200).forEach(o => setStatus(b, o, status)); await b.commit(); }
+        picked.clear(); bulkNote = `تغيّرت ${sel.length} طلبات إلى «${STATUSES[status]}» ✓`; drawOrders();
+      } catch (er) { console.error(er); $('bulkMsg').textContent = 'ما انحفظ. تأكدي إن قواعد قاعدة البيانات الجديدة منشورة.'; }
+    }
+  };
 }
 
 function setupAdmin() {
