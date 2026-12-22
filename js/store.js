@@ -190,7 +190,7 @@ function drawCheckout(sid) {
     </div>`}
     <label class="f" for="cName">الاسم</label>
     <input type="text" id="cName" autocomplete="name" required maxlength="60" value="${esc(profile?.name || '')}">
-    <label class="f" for="cEmail">الإيميل (يوصلك عليه تأكيد الطلب والفاتورة)</label>
+    <label class="f" for="cEmail">الإيميل</label>
     <input type="email" id="cEmail" autocomplete="email" required maxlength="100" dir="ltr" value="${esc(user?.email || '')}" ${user ? 'readonly' : ''}>
     <label class="f" for="cPhone">رقم الهاتف</label>
     <div class="tel"><span>+968</span><input type="tel" id="cPhone" inputmode="numeric" maxlength="8" placeholder="9XXXXXXX" required autocomplete="tel-national" value="${esc((profile?.phone || '').replace('+968', ''))}"></div>
@@ -316,10 +316,10 @@ function invoiceText(o, when) {
     `\nالمجموع: ${omr(o.total)}\nالدفع: ${o.pay === 'transfer' ? 'تحويل، الإيصال مرفوع في الموقع' : 'تحويل، الإيصال يرسل في انستقرام'}`;
 }
 
-// إيميل للبائع وإيميل تأكيد للزبون عن طريق EmailJS
-let sent = { seller: false, buyer: false };
+// الفاتورة توصل للبائع بس عن طريق EmailJS، والمشتري يحفظها صورة من الشاشة
+let sent = { seller: false };
 async function sendEmails(o) {
-  sent = { seller: false, buyer: false };
+  sent = { seller: false };
   if (!emailReady) return;
   const shopName = shops.find(s => s.id === o.shop).name, inv = invoiceText(o, new Date());
   let emailjs;
@@ -329,11 +329,55 @@ async function sendEmails(o) {
     { publicKey: EMAILJS.publicKey }).then(() => true).catch(e => { console.warn('email', e); return false; });
   // طلب التعاون يوصل للمحلين ثنينهم ولإيميل التعاون
   const to = [...new Set((o.shop === 'collab' ? ['collab', 'cookiezu', 'rudsfork'] : [o.shop]).map(id => conf(id).email).filter(validEmail))];
-  const res = await Promise.all([
-    send(o.email, `تأكيد طلبك ${o.no} من ${shopName} - ${SITE}`),
-    ...to.map(e => send(e, `طلب جديد ${o.no} - ${SITE}`))
-  ]);
-  sent = { buyer: res[0], seller: res.slice(1).some(Boolean) };
+  const res = await Promise.all(to.map(e => send(e, `طلب جديد ${o.no} - ${SITE}`)));
+  sent = { seller: res.some(Boolean) };
+}
+
+// صورة الفاتورة: نرسمها على canvas وننزلها PNG
+async function saveInvoiceImage(o, when) {
+  const note = document.getElementById('invNote'), btn = document.getElementById('invImg');
+  btn.disabled = true;
+  try {
+    try { await document.fonts.ready; } catch (e) {}
+    const s = shops.find(x => x.id === o.shop), W = 900, P = 48, F = 'Tajawal, sans-serif';
+    const cv = document.createElement('canvas'), c = cv.getContext('2d');
+    const wrap = (t, font, max) => { c.font = font; const out = []; let cur = ''; String(t).split(' ').forEach(w => { const n = cur ? cur + ' ' + w : w; if (c.measureText(n).width > max && cur) { out.push(cur); cur = w; } else cur = n; }); if (cur) out.push(cur); return out; };
+    const rows = [];
+    const add = (t, font, color = '#3b2219', gap = 10, max = W - 2 * P) => wrap(t, font, max).forEach((l, i, a) => rows.push({ t: l, font, color, gap: i === a.length - 1 ? gap : 4 }));
+    add(SITE, `700 44px Lalezar, ${F}`, '#4a2c21', 6);
+    add('فاتورة الطلب', `700 26px ${F}`, '#6e5248', 22);
+    [['رقم الطلب', o.no], ['التاريخ', when.toLocaleString('ar-OM')], ['المحل', s.name], ['الاسم', o.name], ['الهاتف', o.phone]].forEach(([k, v]) => add(`${k}: ${v}`, `400 26px ${F}`, '#3b2219', 8));
+    rows.push({ line: true, gap: 18 });
+    o.items.forEach(x => {
+      add(`${x.q} × ${x.name}${x.vt ? ' (' + x.vt + ')' : ''} = ${omr(x.p * x.q)}`, `700 26px ${F}`, '#3b2219', 4);
+      if (x.opts?.length) add(x.opts.join(' / '), `400 22px ${F}`, '#6e5248', 4);
+      rows[rows.length - 1].gap = 14;
+    });
+    rows.push({ line: true, gap: 18 });
+    add(`المجموع: ${omr(o.total)}`, `700 32px ${F}`, '#4a2c21', 10);
+    add(o.pay === 'transfer' ? 'الدفع: تحويل، والإيصال وصل للمحل.' : 'الدفع: تحويل، والإيصال يرسل للمحل في انستقرام.', `400 24px ${F}`, '#3b2219', 10);
+    const lh = r => r.line ? 2 : parseInt(r.font.match(/(\d+)px/)[1]) * 1.35;
+    cv.width = W; cv.height = P * 2 + rows.reduce((a, r) => a + lh(r) + r.gap, 0);
+    c.fillStyle = '#f7efe3'; c.fillRect(0, 0, W, cv.height);
+    c.fillStyle = '#e8b4b8'; c.fillRect(0, 0, W, 14);
+    c.direction = 'rtl'; c.textAlign = 'right'; c.textBaseline = 'top';
+    let y = P;
+    rows.forEach(r => {
+      if (r.line) { c.fillStyle = '#ead9c8'; c.fillRect(P, y, W - 2 * P, 2); }
+      else { c.font = r.font; c.fillStyle = r.color; c.fillText(r.t, W - P, y); }
+      y += lh(r) + r.gap;
+    });
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    const name = `فاتورة-${o.no}.png`, file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: `فاتورة ${o.no}` }); note.textContent = 'اختار «حفظ الصورة» عشان تنحفظ في الصور.'; return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    note.textContent = 'نزلت صورة الفاتورة ✓ لو ما لقيتها، صوّر الشاشة.';
+  } catch (e) { console.warn(e); note.textContent = 'ما قدرنا ننزل الصورة، صوّر الشاشة بدالها.'; }
+  finally { btn.disabled = false; }
 }
 
 function showInvoice(o, when) {
@@ -351,13 +395,13 @@ function showInvoice(o, when) {
     <p><b>المجموع: ${omr(o.total)}</b></p>
     <p>${o.pay === 'transfer' ? 'الدفع: تحويل، والإيصال وصل للمحل.' : 'الدفع: تحويل. ارسل صورة الإيصال وهذي الفاتورة للمحل في انستقرام.'}</p>
     <div class="acts noprint">
-      <button type="button" id="invPrint">احفظ الفاتورة</button>
+      <button type="button" id="invImg">نزّل الفاتورة كصورة</button>
       <button type="button" id="invCopy">انسخ الفاتورة</button>
       ${o.pay === 'instagram' && s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">افتح حساب المحل</a>` : ''}
     </div>
-    <p class="note noprint" id="invNote">${sent.buyer ? 'أرسلنا تأكيد الطلب والفاتورة لإيميلك. ' : 'احفظ الفاتورة، ما قدرنا نرسلها لإيميلك. '}المحل يتواصل معك على رقمك، وتقدر تتابع حالة طلبك من «تتبع طلبي» فوق برقم هاتفك.</p>
+    <p class="note noprint" id="invNote"><b>احفظ صورة فاتورتك، ما بتوصلك على الإيميل.</b> المحل يتواصل معك على رقمك، وتقدر تتابع حالة طلبك من «تتبع طلبي» فوق برقم هاتفك.</p>
   </div>`;
-  document.getElementById('invPrint').onclick = () => window.print();
+  document.getElementById('invImg').onclick = () => saveInvoiceImage(o, when);
   document.getElementById('invCopy').onclick = () => navigator.clipboard.writeText(txt)
     .then(() => document.getElementById('invNote').textContent = 'انسخت الفاتورة.')
     .catch(() => document.getElementById('invNote').textContent = 'ما قدرنا ننسخ، صوّر الشاشة بدالها.');
