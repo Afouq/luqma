@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc } from './menu.js';
-import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js';
+import { shops, pid, omr, esc } from './menu.js?v=14';
+import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=14';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = id => document.getElementById(id);
@@ -110,8 +110,8 @@ function openShop(sid) {
           <label>الأحجام والأسعار (بالريال)</label>
           <div data-sizes="1">${(d.v || []).map(v => sizeRow(v)).join('')}</div>
           <button type="button" class="alt" data-addsize="1">+ حجم</button>
-          <label>خيارات بدون سعر (اختياري)</label>
-          <div data-groups="1">${(d.o || []).map(g => groupRow(g)).join('')}</div>
+          <label>خيارات بدون سعر (اختياري). الخانة الأخيرة للخيار اللي يكون دايمًا موجود وما يقدر الزبون يشيله</label>
+          <div data-groups="1">${(d.o || []).map(g => groupRow('r' in g ? g : { ...g, r: ((s.products.find((p, i) => pid(sid, i) === d.id)?.o || []).find(b => b.t === g.t)?.r || []) })).join('')}</div>
           <button type="button" class="alt" data-addgroup="1">+ مجموعة خيارات</button>
           <label>إضافات بسعر (اختياري)</label>
           <div data-extras="1">${(d.x || []).map(x => extraRow(x)).join('')}</div>
@@ -129,7 +129,7 @@ function openShop(sid) {
   };
   const sizeRow = v => `<div class="row" data-size="1" data-l="${esc(v.l || '')}" data-p0="${v.p ?? ''}" style="margin:4px 0"><input type="text" data-st="1" placeholder="الحجم (مثل صغير)" value="${esc(v.t || '')}" style="flex:2 1 140px"><input type="number" data-sp="1" min="0" step="0.001" placeholder="السعر" value="${v.p ?? ''}" style="flex:1 1 90px"><button type="button" class="alt" data-rm="1" aria-label="احذف">×</button></div>`;
   const extraRow = x => `<div class="row" data-extra="1" style="margin:4px 0"><input type="text" data-xt="1" placeholder="الإضافة (مثل صوص زيادة)" value="${esc(x.t || '')}" style="flex:2 1 140px"><input type="number" data-xp="1" min="0" step="0.001" placeholder="السعر" value="${x.p ?? ''}" style="flex:1 1 90px"><button type="button" class="alt" data-rm="1" aria-label="احذف">×</button></div>`;
-  const groupRow = g => `<div class="row" data-group="1" style="margin:4px 0"><input type="text" data-gt="1" placeholder="عنوان (مثل الصوص)" value="${esc(g.t || '')}" style="flex:1 1 120px"><input type="text" data-gi="1" placeholder="الخيارات، بينها فاصلة" value="${esc((g.i || []).join('، '))}" style="flex:2 1 180px"><button type="button" class="alt" data-rm="1" aria-label="احذف">×</button></div>`;
+  const groupRow = g => `<div class="row" data-group="1" style="margin:4px 0"><input type="text" data-gt="1" placeholder="عنوان (مثل الصوص)" value="${esc(g.t || '')}" style="flex:1 1 120px"><input type="text" data-gi="1" placeholder="الخيارات، بينها فاصلة" value="${esc((g.i || []).join('، '))}" style="flex:2 1 180px"><input type="text" data-gr="1" placeholder="دايمًا موجود (اختياري)، بينها فاصلة" title="خيارات تكون مختارة دايمًا وما يقدر الزبون يشيلها" value="${esc((g.r || []).join('، '))}" style="flex:2 1 180px"><button type="button" class="alt" data-rm="1" aria-label="احذف">×</button></div>`;
 
   async function seed() {
     seeded = true;
@@ -159,7 +159,7 @@ function openShop(sid) {
       const keepL = r.dataset.l && String(pr) === String(parseFloat(r.dataset.p0));
       return { t, p: pr, l: keepL ? r.dataset.l : pr.toFixed(3) };
     });
-    const o = [...c.querySelectorAll('[data-group]')].map(r => ({ t: r.querySelector('[data-gt]').value.trim(), i: r.querySelector('[data-gi]').value.split(/[،,]/).map(x => x.trim()).filter(Boolean) })).filter(g => g.t && g.i.length);
+    const o = [...c.querySelectorAll('[data-group]')].map(r => { const i = r.querySelector('[data-gi]').value.split(/[،,]/).map(x => x.trim()).filter(Boolean); return { t: r.querySelector('[data-gt]').value.trim(), i, r: r.querySelector('[data-gr]').value.split(/[،,]/).map(x => x.trim()).filter(x => i.includes(x)) }; }).filter(g => g.t && g.i.length);
     const x = [...c.querySelectorAll('[data-extra]')].map(r => {
       const t = r.querySelector('[data-xt]').value.trim(), pr = Math.round(parseFloat(r.querySelector('[data-xp]').value) * 1000) / 1000;
       return t ? (isNaN(pr) || pr < 0 ? null : { t, p: pr }) : undefined;

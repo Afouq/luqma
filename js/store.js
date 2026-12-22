@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc } from './menu.js';
-import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js';
+import { shops, pid, omr, esc } from './menu.js?v=14';
+import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=14';
 
 
 const SITE = 'لقمه هنيه';
@@ -54,7 +54,13 @@ function state(id) {
 }
 
 // أطباق المحل: من لوحة البائع، وإذا ما في شي نستخدم المنيو الأصلي
-const productsOf = s => live[s.id]?.length ? live[s.id] : s.products.map((p, i) => ({ ...p, id: pid(s.id, i) }));
+// الخيارات الأساسية (دايمًا موجودة): من لوحة البائع، وإذا البائع للحين ما حددها ناخذها من المنيو الأصلي
+const withFixed = (s, d) => {
+  if (!(d.o || []).some(g => !('r' in g))) return d;
+  const base = s.products.find((p, i) => pid(s.id, i) === d.id);
+  return { ...d, o: d.o.map(g => 'r' in g ? g : { ...g, r: ((base?.o || []).find(b => b.t === g.t)?.r || []).filter(x => (g.i || []).includes(x)) }) };
+};
+const productsOf = s => live[s.id]?.length ? live[s.id].map(d => withFixed(s, d)) : s.products.map((p, i) => ({ ...p, id: pid(s.id, i) }));
 const findDish = (sid, id) => productsOf(shops.find(x => x.id === sid)).find(p => p.id === id);
 
 // ---------- السلة ----------
@@ -68,7 +74,7 @@ const card = (s, p) => {
   const id = p.id, st = state(id);
   return `<article class="card${st.ok ? '' : ' off'}"><div class="pic"><img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy"></div><div class="body"><h3>${esc(p.name)}</h3>${p.note ? `<div>${esc(p.note)}</div>` : ''}
   ${(p.v || []).length > 1 ? `<div class="opts"><div>${p.v.map((v, j) => `<label><input type="radio" name="v-${id}" value="${j}" ${j ? '' : 'checked'}>${esc(v.t)} = <b>${esc(v.l)}</b></label>`).join('')}</div></div>` : `<div class="price">${esc(p.v[0].l)}${p.v[0].t ? ' ' + esc(p.v[0].t) : ''}</div>`}
-  ${(p.o || []).map((g, k) => `<div class="opts"><b>${esc(g.t)}</b><div>${g.i.map(x => `<label><input type="checkbox" data-g="${k}" value="${esc(x)}">${esc(x)}</label>`).join('')}</div></div>`).join('')}
+  ${(p.o || []).map((g, k) => `<div class="opts"><b>${esc(g.t)}</b><div>${g.i.map(x => (g.r || []).includes(x) ? `<label class="fixed"><input type="checkbox" data-g="${k}" value="${esc(x)}" checked disabled>${esc(x)} <small>(أساسي)</small></label>` : `<label><input type="checkbox" data-g="${k}" value="${esc(x)}">${esc(x)}</label>`).join('')}</div></div>`).join('')}
   ${(p.x || []).length ? `<div class="opts"><b>إضافات</b><div>${p.x.map((x, m) => `<label><input type="checkbox" data-x="${m}">${esc(x.t)} <b>+${Number(x.p).toFixed(3)}</b></label>`).join('')}</div></div>` : ''}
   ${st.ok ? (st.left != null ? `<div class="stock">باقي ${st.left}</div>` : '') : `<div class="stock">${st.why}</div>`}
   <button type="button" data-add="${s.id}:${esc(id)}" ${st.ok ? '' : 'disabled'}>${st.ok ? 'أضف للسلة' : st.why}</button></div></article>`;
