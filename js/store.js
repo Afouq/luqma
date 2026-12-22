@@ -4,7 +4,7 @@ import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail }
 
 const SITE = 'لقمه هنيه';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
-let db = null, fs = null;
+let db = null, fs = null, A = null, auth = null, user = null, profile = null;
 let live = {}; // shopId -> أطباق من لوحة البائع (Firestore)
 let stock = {}; // dish id -> {available, limit, qty, soldOut}
 let shopInfo = {}; // id -> {email, transfer} من لوحة البائع
@@ -16,7 +16,18 @@ async function initFirebase() {
   if (!firebaseReady) return;
   const { initializeApp } = await import(FB + 'firebase-app.js');
   fs = await import(FB + 'firebase-firestore.js');
-  db = fs.getFirestore(initializeApp(firebaseConfig));
+  const app = initializeApp(firebaseConfig);
+  db = fs.getFirestore(app);
+  // حساب المشتري (اختياري): يحفظ بياناته ويشوف طلباته، وما له أي صلاحية في لوحة البائعين
+  A = await import(FB + 'firebase-auth.js');
+  auth = A.getAuth(app);
+  A.onAuthStateChanged(auth, async u => {
+    user = u; profile = null;
+    if (u) { try { const d = await fs.getDoc(fs.doc(db, 'customers', u.uid)); profile = d.exists() ? d.data() : null; } catch (e) {} }
+    const dlg = document.getElementById('cart');
+    if (dlg.open && document.getElementById('co')) drawCheckout(document.getElementById('co').dataset.sid);
+    else if (dlg.open && document.getElementById('ct').textContent === 'السلة') drawCart();
+  });
   fs.onSnapshot(fs.collection(db, 'dishes'), snap => {
     live = {}; stock = {};
     snap.forEach(d => { const x = { id: d.id, ...d.data() }; (live[x.shop] ||= []).push(x); stock[d.id] = x; });
@@ -96,13 +107,27 @@ const total = l => l.reduce((a, x) => a + x.p * x.q, 0);
 function drawCart() {
   const b = document.getElementById('cartBody');
   document.getElementById('ct').textContent = 'السلة';
-  if (!cart.length) { b.innerHTML = '<p>السلة فاضية. أضف منتجات من صفحة المحل.</p>'; return; }
+  const mine = user ? `<div class="acts" style="margin-bottom:10px"><button type="button" data-mine="1">طلباتي</button><button type="button" data-logout="1">خروج من حسابي</button></div>` : '';
+  if (!cart.length) { b.innerHTML = mine + '<p>السلة فاضية. أضف منتجات من صفحة المحل.</p>'; return; }
   b.innerHTML = shops.map(s => {
     const l = cart.filter(x => x.sid === s.id); if (!l.length) return '';
     return `<h3><bdi>${esc(s.name)}</bdi></h3>${l.map(x => `<div class="row"><span>${esc(x.name)}${x.vt ? `<small>${esc(x.vt)}</small>` : ''}${x.opts.map(o => `<small>${esc(o)}</small>`).join('')}</span><div class="qty"><button type="button" data-dec="${esc(x.key)}" aria-label="أنقص">−</button><b>${x.q}</b><button type="button" data-inc="${esc(x.key)}" aria-label="زد">+</button></div><span class="price">${omr(x.p * x.q)}</span></div>`).join('')}
     <p><b>المجموع: ${omr(total(l))}</b></p>
     <div class="acts"><button type="button" data-checkout="${s.id}">إتمام الطلب من ${esc(s.name)}</button></div>`;
   }).filter(Boolean).join('<hr>');
+  if (mine) b.insertAdjacentHTML('afterbegin', mine);
+}
+
+async function drawMine() {
+  const b = document.getElementById('cartBody');
+  document.getElementById('ct').textContent = 'طلباتي';
+  b.innerHTML = '<p>جاري التحميل...</p>';
+  try {
+    const snap = await fs.getDocs(fs.query(fs.collection(db, 'orders'), fs.where('uid', '==', user.uid)));
+    const l = []; snap.forEach(d => l.push(d.data()));
+    l.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    b.innerHTML = (l.length ? l.map(o => `<div class="row"><span><b dir="ltr">${esc(o.no)}</b><small>${o.createdAt ? esc(new Date(o.createdAt.seconds * 1000).toLocaleString('ar-OM')) : ''} · <bdi>${esc((shops.find(s => s.id === o.shop) || {}).name || '')}</bdi></small>${(o.items || []).map(x => `<small>${x.q} × ${esc(x.name)}</small>`).join('')}</span><span></span><span class="price">${omr(o.total)}</span></div>`).join('') : '<p>ما عندك طلبات للحين.</p>') + '<div class="acts" style="margin-top:12px"><button type="button" data-back="1">رجوع للسلة</button></div>';
+  } catch (e) { b.innerHTML = '<p>ما قدرنا نجيب طلباتك.</p><div class="acts"><button type="button" data-back="1">رجوع للسلة</button></div>'; }
 }
 
 // ---------- إتمام الطلب ----------
@@ -111,14 +136,28 @@ function drawCheckout(sid) {
   const num = conf(sid).transfer || 'يضاف قريبًا';
   document.getElementById('ct').textContent = 'إتمام الطلب';
   document.getElementById('cartBody').innerHTML = `
-  <form id="co" novalidate>
+  <form id="co" novalidate data-sid="${sid}">
     <div class="box"><b><bdi>${esc(s.name)}</bdi></b> · ${l.reduce((a, b) => a + b.q, 0)} منتج · <b>${omr(total(l))}</b></div>
+    ${!auth ? '' : user ? `<div class="box">داخل بحساب <bdi dir="ltr">${esc(user.email)}</bdi> · <button type="button" class="alt" data-logout="1" style="min-height:36px;padding:0 12px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);font:700 14px Tajawal,sans-serif;cursor:pointer">خروج</button></div>` : `
+    <label class="f">كيف تبي تكمل؟</label>
+    <div class="pay">
+      <label><input type="radio" name="mode" value="guest" checked><span>أكمل كزائر</span></label>
+      <label><input type="radio" name="mode" value="account"><span>ادخل بحسابي أو سوّي حساب جديد (تنحفظ بياناتك وتشوف طلباتك)</span></label>
+    </div>
+    <div class="box" id="acct" hidden>
+      <button type="button" data-google="1" style="width:100%">الدخول بحساب Google</button>
+      <p style="text-align:center;margin:8px 0">أو بالإيميل وكلمة المرور</p>
+      <input type="email" id="aEmail" placeholder="الإيميل" dir="ltr" autocomplete="email" style="width:100%;min-height:46px;margin-bottom:8px;padding:8px 12px;border:2px solid var(--ink);border-radius:12px;font:16px Tajawal,sans-serif;background:var(--card);color:var(--ink)">
+      <input type="password" id="aPass" placeholder="كلمة المرور (6 أحرف أو أكثر)" autocomplete="current-password" style="width:100%;min-height:46px;padding:8px 12px;border:2px solid var(--ink);border-radius:12px;font:16px Tajawal,sans-serif;background:var(--card);color:var(--ink)">
+      <p class="err" id="aMsg"></p>
+      <div class="acts"><button type="button" data-signin="1">دخول</button><button type="button" data-signup="1">حساب جديد</button></div>
+    </div>`}
     <label class="f" for="cName">الاسم</label>
-    <input type="text" id="cName" autocomplete="name" required maxlength="60">
+    <input type="text" id="cName" autocomplete="name" required maxlength="60" value="${esc(profile?.name || '')}">
     <label class="f" for="cEmail">الإيميل (يوصلك عليه تأكيد الطلب والفاتورة)</label>
-    <input type="email" id="cEmail" autocomplete="email" required maxlength="100" dir="ltr">
+    <input type="email" id="cEmail" autocomplete="email" required maxlength="100" dir="ltr" value="${esc(user?.email || '')}" ${user ? 'readonly' : ''}>
     <label class="f" for="cPhone">رقم الهاتف</label>
-    <div class="tel"><span>+968</span><input type="tel" id="cPhone" inputmode="numeric" maxlength="8" placeholder="9XXXXXXX" required autocomplete="tel-national"></div>
+    <div class="tel"><span>+968</span><input type="tel" id="cPhone" inputmode="numeric" maxlength="8" placeholder="9XXXXXXX" required autocomplete="tel-national" value="${esc((profile?.phone || '').replace('+968', ''))}"></div>
     <label class="f">طريقة الدفع</label>
     <div class="pay">
       <label><input type="radio" name="pay" value="transfer" checked><span>تحويل على رقم المحل وأرفع صورة الإيصال هنا</span></label>
@@ -134,6 +173,7 @@ function drawCheckout(sid) {
     <div class="acts"><button type="submit" id="coBtn">أرسل الطلب</button><button type="button" data-back="1">رجوع للسلة</button></div>
   </form>`;
   const f = document.getElementById('co');
+  f.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => { document.getElementById('acct').hidden = f.mode.value !== 'account'; }));
   const phone = document.getElementById('cPhone');
   phone.addEventListener('input', () => { phone.value = phone.value.replace(/\D/g, '').slice(0, 8); });
   f.querySelectorAll('input[name=pay]').forEach(r => r.addEventListener('change', () => {
@@ -188,6 +228,7 @@ async function submitOrder(sid, f) {
     items: l.map(x => ({ name: x.name, vt: x.vt, opts: x.opts, q: x.q, p: x.p })),
     total: Math.round(total(l) * 1000) / 1000, status: 'new'
   };
+  if (user && db) order.uid = user.uid;
   try {
     if (db) {
       order.receipt = pay === 'transfer' ? await compress(file) : null;
@@ -215,6 +256,7 @@ async function submitOrder(sid, f) {
         t.set(fs.doc(fs.collection(db, 'orders')), { ...order, createdAt: fs.serverTimestamp() });
       });
     }
+    if (user && db) fs.setDoc(fs.doc(db, 'customers', user.uid), { name, phone: '+968' + ph }).then(() => profile = { name, phone: '+968' + ph }).catch(() => {});
     await sendEmails(order);
     cart = cart.filter(x => x.sid !== sid); count();
     showInvoice(order, new Date());
@@ -293,6 +335,20 @@ document.addEventListener('click', e => {
     count(); drawCart();
   }
   if (d.checkout) drawCheckout(d.checkout);
+  if (d.mine && user) drawMine();
+  if (d.logout && auth) A.signOut(auth);
+  if (d.google && auth) A.signInWithPopup(auth, new A.GoogleAuthProvider()).catch(er => {
+    if (er.code === 'auth/popup-blocked') A.signInWithRedirect(auth, new A.GoogleAuthProvider());
+    else if (!/popup-closed|cancelled-popup/.test(er.code || '')) document.getElementById('aMsg').textContent = 'ما قدرنا ندخل بحساب Google.';
+  });
+  if ((d.signin || d.signup) && auth) {
+    const em = document.getElementById('aEmail').value.trim(), pw = document.getElementById('aPass').value, msg = document.getElementById('aMsg');
+    if (!validEmail(em) || pw.length < 6) { msg.textContent = 'اكتب إيميل صحيح وكلمة مرور 6 أحرف أو أكثر.'; return; }
+    msg.textContent = '';
+    (d.signup ? A.createUserWithEmailAndPassword(auth, em, pw) : A.signInWithEmailAndPassword(auth, em, pw)).catch(er => {
+      msg.textContent = er.code === 'auth/email-already-in-use' ? 'هذا الإيميل عنده حساب، اضغط دخول.' : d.signup ? 'ما قدرنا نسوي الحساب.' : 'الإيميل أو كلمة المرور غلط.';
+    });
+  }
   if (d.back) drawCart();
 });
 const dlg = document.getElementById('cart');

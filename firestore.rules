@@ -33,6 +33,13 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // حساب المشتري: بياناته له بس، وما له أي صلاحية على المحلات
+    match /customers/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'phone']);
+    }
+
     // عداد أرقام الطلبات: يزيد واحد واحد بس
     match /counters/{shop} {
       allow read: if true;
@@ -68,7 +75,8 @@ service cloud.firestore {
     // الطلبات: أي زبون ينشئ طلب، والبائع يشوف طلبات محله وطلبات التعاون
     match /orders/{id} {
       allow create: if
-        request.resource.data.keys().hasOnly(['no','shop','name','email','phone','pay','items','total','status','receipt','createdAt'])
+        request.resource.data.keys().hasOnly(['no','shop','name','email','phone','pay','items','total','status','receipt','createdAt','uid'])
+        && (!('uid' in request.resource.data) || (signedIn() && request.resource.data.uid == request.auth.uid))
         && request.resource.data.email is string && request.resource.data.email.size() < 100
         && request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
         && validShop(request.resource.data.shop)
@@ -84,7 +92,8 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && (request.resource.data.pay == 'instagram' || request.resource.data.receipt is string)
         && (request.resource.data.receipt == null || request.resource.data.receipt.size() < 900000);
-      allow read: if canManage(resource.data.shop) || (resource.data.shop == 'collab' && isSeller());
+      allow read: if canManage(resource.data.shop) || (resource.data.shop == 'collab' && isSeller())
+        || (signedIn() && 'uid' in resource.data && resource.data.uid == request.auth.uid);
       allow delete: if isAdmin();
     }
   }
