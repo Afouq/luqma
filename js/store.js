@@ -422,7 +422,7 @@ async function trackLookup() {
     msg.textContent = '';
     out.innerHTML = `<div class="box"><b dir="ltr">${esc(t.no)}</b> · <bdi>${esc(s ? s.name : '')}</bdi><br>الحالة: <b>${esc(STATUSES[t.status] || STATUSES.new)}</b>${t.at ? `<br><small>آخر تحديث: ${esc(new Date(t.at.seconds * 1000).toLocaleString('ar-OM'))}</small>` : ''}</div>
       ${t.status === 'cancelled' ? '<p>الطلب ملغي. تواصل مع المحل لو عندك سؤال.</p>' : `<ol class="steps">${steps.map((k, i) => `<li class="${i <= steps.indexOf(t.status) ? 'on' : ''}">${STATUSES[k]}</li>`).join('')}</ol>`}`;
-  } catch (e) { console.warn(e); msg.textContent = 'ما قدرنا نجيب حالة الطلب، حاول مرة ثانية.'; }
+  } catch (e) { console.warn(e); msg.textContent = e.code === 'permission-denied' ? 'متابعة الطلب للحين ما اشتغلت في الموقع. تواصل مع المحل.' : 'ما قدرنا نجيب حالة الطلب، حاول مرة ثانية.'; }
 }
 document.getElementById('trackBtn').onclick = () => { drawTrack(); dlg.showModal(); };
 document.getElementById('closeCart').onclick = () => dlg.close();
