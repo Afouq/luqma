@@ -147,7 +147,7 @@ function drawCheckout(sid) {
       <label><input type="radio" name="mode" value="account"><span>ادخل بحسابي أو سوّي حساب جديد (تنحفظ بياناتك وتشوف طلباتك)</span></label>
     </div>
     <div class="box" id="acct" hidden>
-      <button type="button" data-google="1" style="width:100%">الدخول بحساب Google</button>
+      <div class="acts"><button type="button" data-google="1" style="flex:1">الدخول بحساب Google</button></div>
       <p style="text-align:center;margin:8px 0">أو بالإيميل وكلمة المرور</p>
       <input type="email" id="aEmail" placeholder="الإيميل" dir="ltr" autocomplete="email" style="width:100%;min-height:46px;margin-bottom:8px;padding:8px 12px;border:2px solid var(--ink);border-radius:12px;font:16px Tajawal,sans-serif;background:var(--card);color:var(--ink)">
       <input type="password" id="aPass" placeholder="كلمة المرور (6 أحرف أو أكثر)" autocomplete="current-password" style="width:100%;min-height:46px;padding:8px 12px;border:2px solid var(--ink);border-radius:12px;font:16px Tajawal,sans-serif;background:var(--card);color:var(--ink)">
