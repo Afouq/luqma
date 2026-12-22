@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc } from './menu.js?v=14';
-import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=14';
+import { shops, pid, omr, esc } from './menu.js?v=19';
+import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=19';
 
 
 const SITE = 'لقمه هنيه';
@@ -81,11 +81,16 @@ const card = (s, p) => {
   <button type="button" data-add="${s.id}:${esc(id)}" ${st.ok ? '' : 'disabled'}>${st.ok ? 'أضف للسلة' : st.why}</button></div></article>`;
 };
 
+// صفحة محل واحد بهويته: ?shop=cookiezu أو ?shop=rudsfork
+const only = (() => { const q = new URLSearchParams(location.search).get('shop'); return shops.some(s => s.id === q && !s.collab) ? q : null; })();
+if (only) { const s0 = shops.find(s => s.id === only); document.documentElement.dataset.shop = only; document.title = s0.name + ' · ' + SITE; }
+const shopHero = s => `<header class="band shophero"><div class="wrap">${s.logo ? `<img src="${esc(s.logo)}" alt="شعار ${esc(s.name)}">` : ''}<h1><bdi>${esc(s.name)}</bdi></h1>${s.handle ? `<div class="handle" dir="ltr">@${esc(s.handle)}</div>` : ''}${(s.bio || []).map(b => `<p>${esc(b)}</p>`).join('')}${s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a>` : ''}</div></header>`;
 function render() {
+  if (only) { const s = shops.find(x => x.id === only); document.getElementById('shops').innerHTML = shopHero(s) + `<section class="band shop" id="${s.id}"><div class="wrap"><div class="grid">${productsOf(s).map(p => card(s, p)).join('')}</div></div></section>`; count(); return; }
   document.getElementById('shops').innerHTML = shops.filter(s => !s.collab || (collabOn && live[s.id]?.length)).map(s => `
   <section class="band shop" id="${s.id}"><div class="wrap">
     <div class="shophead"><div>${s.logo ? `<img class="logo" src="${esc(s.logo)}" alt="شعار ${esc(s.name)}">` : ''}<h2><bdi>${esc(s.name)}</bdi></h2>${s.handle ? `<div class="handle">@${esc(s.handle)}</div>` : ''}${s.about ? `<p class="about">${esc(s.about)}</p>` : ''}</div>
-    ${s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a>` : ''}</div>
+    ${s.collab ? '' : `<a class="ig" href="?shop=${s.id}">صفحة المحل</a>`}${s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a>` : ''}</div>
     <div class="grid">${productsOf(s).map(p => card(s, p)).join('')}</div>
   </div></section>`).join('');
   count();

@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc } from './menu.js?v=14';
-import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=14';
+import { shops, pid, omr, esc } from './menu.js?v=19';
+import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=19';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = id => document.getElementById(id);
