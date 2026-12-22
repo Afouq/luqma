@@ -2,13 +2,14 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="img/logo.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>لوحة البائع · لقمة هنية</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff8e6,#17120c);--ink:light-dark(#1d1a16,#f6efe2);--soft:light-dark(#5b5246,#c9bda9);--sun:light-dark(#ffd23f,#3a2c08);--tom:#e4572e;--card:light-dark(#fff,#221b13);--line:light-dark(#e9dcc0,#3b3124)}
+:root{color-scheme:light dark;--bg:light-dark(#f7efe3,#1c1411);--ink:light-dark(#3b2219,#f5ebe2);--soft:light-dark(#6e5248,#cdb7aa);--sun:light-dark(#e8b4b8,#5a3a33);--tom:light-dark(#4a2c21,#a4685c);--card:light-dark(#fff,#221b13);--line:light-dark(#ead9c8,#3d2c25)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Tajawal,Tahoma,sans-serif}
 nav{background:var(--sun);border-bottom:2px solid var(--ink)}
@@ -28,7 +29,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--tom);outline-of
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .tabs button[aria-pressed=true]{background:var(--tom);border-color:var(--tom);color:#fff}
-.warn{background:light-dark(#fff1d6,#3a2a08);border:2px solid var(--tom);border-radius:12px;padding:10px 12px;font-weight:700}
+.warn{background:light-dark(#fbe7e3,#3a2622);border:2px solid var(--tom);border-radius:12px;padding:10px 12px;font-weight:700}
 .ok{color:#2a9d8f;font-weight:700}
 .msg{min-height:1.5em;font-weight:700}
 .prod{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:start;padding:14px 0;border-top:1px solid var(--line)}
@@ -50,7 +51,7 @@ dialog img{max-width:100%;display:block}
 </style>
 </head>
 <body>
-<nav><div><b>لقمة هنية · لوحة البائع</b><a class="home" href="./">الرئيسية</a><span id="who"></span><button class="alt" id="out" hidden type="button">خروج</button></div></nav>
+<nav><div><b style="display:inline-flex;align-items:center;gap:10px"><img src="img/logo.png" alt="" width="36" height="36">لقمة هنية · لوحة البائع</b><a class="home" href="./">الرئيسية</a><span id="who"></span><button class="alt" id="out" hidden type="button">خروج</button></div></nav>
 <main>
   <p class="warn" id="notReady" hidden>اللوحة تشتغل بعد ما تتعبى إعدادات Firebase في js/config.js (الخطوات في SETUP.md).</p>
 
@@ -109,6 +110,6 @@ dialog img{max-width:100%;display:block}
   </div>
 </main>
 <dialog id="big"><img id="bigImg" alt="إيصال الدفع"><div class="row" style="padding:10px"><button type="button" id="bigClose">إغلاق</button></div></dialog>
-<script type="module" src="js/seller.js?v=24"></script>
+<script type="module" src="js/seller.js?v=25"></script>
 </body>
 </html>
