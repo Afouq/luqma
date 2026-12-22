@@ -60,7 +60,8 @@ const withFixed = (s, d) => {
   const base = s.products.find((p, i) => pid(s.id, i) === d.id);
   return { ...d, o: d.o.map(g => 'r' in g ? g : { ...g, r: ((base?.o || []).find(b => b.t === g.t)?.r || []).filter(x => (g.i || []).includes(x)) }) };
 };
-const productsOf = s => live[s.id]?.length ? live[s.id].map(d => withFixed(s, d)) : s.products.map((p, i) => ({ ...p, id: pid(s.id, i) }));
+const ready = d => (d.v || []).some(v => Number(v.p) > 0);
+const productsOf = s => live[s.id]?.length ? live[s.id].filter(ready).map(d => withFixed(s, d)) : s.products.map((p, i) => ({ ...p, id: pid(s.id, i) }));
 const findDish = (sid, id) => productsOf(shops.find(x => x.id === sid)).find(p => p.id === id);
 
 // ---------- السلة ----------
@@ -84,6 +85,7 @@ const card = (s, p) => {
 // صفحة محل واحد بهويته: ?shop=cookiezu أو ?shop=rudsfork
 const only = (() => { const q = new URLSearchParams(location.search).get('shop'); return shops.some(s => s.id === q && !s.collab) ? q : null; })();
 if (only) { const s0 = shops.find(s => s.id === only); document.documentElement.dataset.shop = only; document.title = s0.name + ' · ' + SITE; }
+document.querySelectorAll('nav a[href^="?shop="]').forEach(a => { if (a.getAttribute('href') === '?shop=' + only) a.setAttribute('aria-current', 'page'); });
 // ألوان المحل وشعاره: من لوحة البائع، وإذا ما حددها نستخدم الافتراضي
 const isHex = c => /^#[0-9a-fA-F]{6}$/.test(c || '');
 const logoOf = s => (shopInfo[s.id] || {}).logo || s.logo;
@@ -95,8 +97,9 @@ function applyTheme() {
 applyTheme();
 const shopHero = s => `<header class="band shophero"><div class="wrap">${logoOf(s) ? `<img src="${esc(logoOf(s))}" alt="شعار ${esc(s.name)}">` : ''}<h1><bdi>${esc(s.name)}</bdi></h1>${s.handle ? `<div class="handle" dir="ltr">@${esc(s.handle)}</div>` : ''}${(s.bio || []).map(b => `<p>${esc(b)}</p>`).join('')}${s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a>` : ''}</div></header>`;
 function render() {
+  const cl = document.getElementById('collabLink'); if (cl) cl.hidden = !(collabOn && productsOf(shops.find(s => s.collab)).length);
   if (only) { const s = shops.find(x => x.id === only); document.getElementById('shops').innerHTML = shopHero(s) + `<section class="band shop" id="${s.id}"><div class="wrap"><div class="grid">${productsOf(s).map(p => card(s, p)).join('')}</div></div></section>`; count(); return; }
-  document.getElementById('shops').innerHTML = shops.filter(s => !s.collab || (collabOn && live[s.id]?.length)).map(s => `
+  document.getElementById('shops').innerHTML = shops.filter(s => !s.collab || (collabOn && productsOf(s).length)).map(s => `
   <section class="band shop" id="${s.id}"><div class="wrap">
     <div class="shophead"><div>${logoOf(s) ? `<img class="logo" src="${esc(logoOf(s))}" alt="شعار ${esc(s.name)}">` : ''}<h2><bdi>${esc(s.name)}</bdi></h2>${s.handle ? `<div class="handle">@${esc(s.handle)}</div>` : ''}${s.about ? `<p class="about">${esc(s.about)}</p>` : ''}</div>
     ${s.collab ? '' : `<a class="ig" href="?shop=${s.id}">صفحة المحل</a>`}${s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a>` : ''}</div>
