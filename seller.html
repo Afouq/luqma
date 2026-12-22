@@ -14,6 +14,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Tajawal,Tahoma
 nav{background:var(--sun);border-bottom:2px solid var(--ink)}
 nav div{max-width:1100px;margin:auto;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 16px}
 nav b{font:28px/1 Lalezar,Tajawal,sans-serif;margin-inline-end:auto}
+nav a.home{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--ink);color:var(--ink);text-decoration:none;font:700 16px Tajawal,sans-serif}
 main{max-width:1100px;margin:auto;padding:20px 16px 60px}
 h1,h2{font-family:Lalezar,Tajawal,sans-serif;font-weight:400;line-height:1.1;margin:0 0 12px}
 h1{font-size:40px}h2{font-size:30px;margin-top:28px}
@@ -49,7 +50,7 @@ dialog img{max-width:100%;display:block}
 </style>
 </head>
 <body>
-<nav><div><b>لقمه هنيه · لوحة البائع</b><span id="who"></span><button class="alt" id="out" hidden type="button">خروج</button></div></nav>
+<nav><div><b>لقمه هنيه · لوحة البائع</b><a class="home" href="./">الرئيسية</a><span id="who"></span><button class="alt" id="out" hidden type="button">خروج</button></div></nav>
 <main>
   <p class="warn" id="notReady" hidden>اللوحة تشتغل بعد ما تتعبى إعدادات Firebase في js/config.js (الخطوات في SETUP.md).</p>
 
