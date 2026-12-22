@@ -263,7 +263,26 @@ function openShop(sid) {
 
   // الطلبات (والبائع يشوف طلبات التعاون بعد)
   const lists = {};
+  // ملخص المبيعات: طلبات المحل نفسه، وطلبات التعاون في سطر لحالها
+  const drawSales = () => {
+    const now = new Date(), day = now.toDateString(), mon = now.getFullYear() + '-' + now.getMonth();
+    const at = o => o.createdAt ? new Date(o.createdAt.seconds * 1000) : null;
+    const sum = l => l.reduce((a, o) => a + (Number(o.total) || 0), 0);
+    const own = lists[sid] || [];
+    const today = own.filter(o => at(o)?.toDateString() === day);
+    const month = own.filter(o => { const d = at(o); return d && d.getFullYear() + '-' + d.getMonth() === mon; });
+    const top = {};
+    month.forEach(o => (o.items || []).forEach(x => { const t = top[x.name] ||= { q: 0, m: 0 }; t.q += Number(x.q) || 0; t.m += (Number(x.p) || 0) * (Number(x.q) || 0); }));
+    const best = Object.entries(top).sort((a, b) => b[1].q - a[1].q).slice(0, 5);
+    const collab = sid !== 'collab' ? (lists.collab || []).filter(o => { const d = at(o); return d && d.getFullYear() + '-' + d.getMonth() === mon; }) : [];
+    const card = (t, l) => `<div class="stat"><small>${t}</small><b>${omr(sum(l))}</b><br><small>${l.length} طلب</small></div>`;
+    $('sales').innerHTML = own.length || collab.length ? `<div class="stats">${card('اليوم', today)}${card('هذا الشهر', month)}${card('من البداية', own)}</div>
+      ${best.length ? `<b>أكثر الأطباق طلبًا هذا الشهر</b><ol class="top">${best.map(([n, t]) => `<li>${esc(n)}: ${t.q} · ${omr(t.m)}</li>`).join('')}</ol>` : '<p>ما في طلبات هذا الشهر للحين.</p>'}
+      ${collab.length ? `<p>وطلبات التعاون هذا الشهر: ${collab.length} طلب بمجموع ${omr(sum(collab))} (مشتركة بين المحلين).</p>` : ''}
+      <p><small>المبالغ من الطلبات اللي وصلت الموقع، وتشمل الطلبات اللي للحين ما تأكد دفعها.</small></p>` : '<p>ما في طلبات للحين.</p>';
+  };
   const drawOrders = () => {
+    drawSales();
     const list = Object.values(lists).flat();
     list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     $('orders').innerHTML = list.length ? list.map(o => `<div class="order">

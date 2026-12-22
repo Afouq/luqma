@@ -48,6 +48,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--tom);outline-of
 dialog{border:2px solid var(--ink);border-radius:18px;background:var(--bg);color:var(--ink);max-width:min(700px,94vw)}
 dialog img{max-width:100%;display:block}
 [hidden]{display:none!important}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.stat{border:2px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--bg)}
+.stat small{display:block;color:var(--soft);font-weight:700}
+.stat b{font-size:22px}
+.top{margin:6px 0 0;padding-inline-start:20px}
 </style>
 </head>
 <body>
@@ -91,6 +96,9 @@ dialog img{max-width:100%;display:block}
     <h2>المنيو والتوفر</h2>
     <section id="prods"></section>
 
+    <h2>ملخص المبيعات</h2>
+    <section id="sales"><p>ما في طلبات للحين.</p></section>
+
     <h2>الطلبات</h2>
     <section id="orders"><p>ما في طلبات للحين.</p></section>
 
@@ -110,6 +118,6 @@ dialog img{max-width:100%;display:block}
   </div>
 </main>
 <dialog id="big"><img id="bigImg" alt="إيصال الدفع"><div class="row" style="padding:10px"><button type="button" id="bigClose">إغلاق</button></div></dialog>
-<script type="module" src="js/seller.js?v=25"></script>
+<script type="module" src="js/seller.js?v=26"></script>
 </body>
 </html>
