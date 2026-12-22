@@ -1,5 +1,5 @@
 rules_version = '2';
-// قواعد قاعدة بيانات لقمه هنيه
+// قواعد قاعدة بيانات لقمة هنية
 // إيميل المسؤولة نفس اللي في js/config.js
 service cloud.firestore {
   match /databases/{database}/documents {

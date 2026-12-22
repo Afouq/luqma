@@ -1,8 +1,8 @@
-import { shops, pid, omr, esc } from './menu.js?v=22';
-import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=22';
+import { shops, pid, omr, esc } from './menu.js?v=23';
+import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=23';
 
 
-const SITE = 'لقمه هنيه';
+const SITE = 'لقمة هنية';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 let db = null, fs = null, A = null, auth = null, user = null, profile = null;
 let live = {}; // shopId -> أطباق من لوحة البائع (Firestore)
