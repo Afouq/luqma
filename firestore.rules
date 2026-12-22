@@ -13,6 +13,7 @@ service cloud.firestore {
       return isAdmin() || (isSeller() && get(roleDoc()).data.shop == shop);
     }
     function validShop(s) { return s in ['cookiezu', 'rudsfork', 'collab']; }
+    function validStatus(x) { return x in ['new', 'preparing', 'ready', 'done', 'cancelled']; }
     function validDish(d) {
       return validShop(d.shop)
         && d.name is string && d.name.size() > 0 && d.name.size() <= 80
@@ -98,6 +99,26 @@ service cloud.firestore {
         && (request.resource.data.receipt == null || request.resource.data.receipt.size() < 900000);
       allow read: if canManage(resource.data.shop) || (resource.data.shop == 'collab' && isSeller())
         || (signedIn() && 'uid' in resource.data && resource.data.uid == request.auth.uid);
+      // البائع يغيّر حالة الطلب بس
+      allow update: if (canManage(resource.data.shop) || (resource.data.shop == 'collab' && isSeller()))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && validStatus(request.resource.data.status);
+      allow delete: if isAdmin();
+    }
+
+    // متابعة الطلب: المشتري يقرأ برقم الطلب ورقم الهاتف بس (ما يقدر يعرض كل الطلبات)
+    match /track/{key} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.resource.data.keys().hasOnly(['no', 'shop', 'status', 'at'])
+        && validShop(request.resource.data.shop)
+        && request.resource.data.at == request.time
+        && (request.resource.data.status == 'new'
+            || ((canManage(request.resource.data.shop) || (request.resource.data.shop == 'collab' && isSeller())) && validStatus(request.resource.data.status)));
+      allow update: if (canManage(resource.data.shop) || (resource.data.shop == 'collab' && isSeller()))
+        && request.resource.data.keys().hasOnly(['no', 'shop', 'status', 'at'])
+        && request.resource.data.shop == resource.data.shop && request.resource.data.no == resource.data.no
+        && validStatus(request.resource.data.status);
       allow delete: if isAdmin();
     }
   }

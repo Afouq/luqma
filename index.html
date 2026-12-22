@@ -34,6 +34,12 @@ nav a.brand:hover,nav a.brand:focus-visible{background:none;color:var(--ink)}
 .shophero .ig{display:inline-block;margin-top:14px}
 nav a{color:var(--ink);text-decoration:none;font-weight:700;padding:8px 12px;border-radius:999px}
 nav a:hover,nav a:focus-visible,nav a[aria-current=page]{background:var(--ink);color:var(--sun);outline:none}
+.navbtn{font:700 16px Tajawal,sans-serif;background:none;color:var(--ink);border:0;border-radius:999px;padding:8px 12px;min-height:44px;cursor:pointer}
+.navbtn:hover,.navbtn:focus-visible{background:var(--ink);color:var(--sun);outline:none}
+.steps{list-style:none;padding:0;margin:12px 0;display:flex;gap:6px;flex-wrap:wrap}
+.steps li{flex:1 1 90px;text-align:center;padding:8px 6px;border-radius:12px;border:2px solid var(--line);font-weight:700;font-size:14px;color:var(--soft)}
+.steps li.on{background:var(--sun);border-color:var(--ink);color:var(--ink)}
+.row .price small{display:block;font-size:13px;color:var(--soft)}
 #cartBtn{font:700 16px Tajawal,sans-serif;background:var(--tom);color:#fff;border:0;border-radius:999px;padding:10px 18px;min-height:44px;cursor:pointer}
 header{background:var(--sun)}
 header .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:32px;align-items:center}
@@ -118,7 +124,7 @@ form input[type=text],form input[type=tel],form input[type=email],form input[typ
 </style>
 </head>
 <body>
-<nav><div class="wrap"><a class="brand" href="./"><img src="img/logo.png" alt="" width="38" height="38">لقمة هنية</a><a href="?shop=cookiezu" dir="ltr">cookiezu</a><a href="?shop=rudsfork" dir="ltr">ruds fork</a><a href="./#collab" id="collabLink" hidden>تعاون</a><a href="seller.html">دخول البائعين</a><button id="cartBtn" type="button">السلة (<span id="count">0</span>)</button></div></nav>
+<nav><div class="wrap"><a class="brand" href="./"><img src="img/logo.png" alt="" width="38" height="38">لقمة هنية</a><a href="?shop=cookiezu" dir="ltr">cookiezu</a><a href="?shop=rudsfork" dir="ltr">ruds fork</a><a href="./#collab" id="collabLink" hidden>تعاون</a><button id="trackBtn" type="button" class="navbtn">تتبع طلبي</button><a href="seller.html">دخول البائعين</a><button id="cartBtn" type="button">السلة (<span id="count">0</span>)</button></div></nav>
 
 <header class="band"><div class="wrap">
   <div>
@@ -169,6 +175,6 @@ form input[type=text],form input[type=tel],form input[type=email],form input[typ
   <div class="dx" id="cartBody"></div>
 </dialog>
 
-<script type="module" src="js/store.js?v=27"></script>
+<script type="module" src="js/store.js?v=28"></script>
 </body>
 </html>

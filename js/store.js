@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc } from './menu.js?v=23';
-import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=23';
+import { shops, pid, omr, esc, STATUSES, trackKey } from './menu.js?v=28';
+import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=28';
 
 
 const SITE = 'لقمة هنية';
@@ -161,7 +161,7 @@ async function drawMine() {
     const snap = await fs.getDocs(fs.query(fs.collection(db, 'orders'), fs.where('uid', '==', user.uid)));
     const l = []; snap.forEach(d => l.push(d.data()));
     l.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-    b.innerHTML = (l.length ? l.map(o => `<div class="row"><span><b dir="ltr">${esc(o.no)}</b><small>${o.createdAt ? esc(new Date(o.createdAt.seconds * 1000).toLocaleString('ar-OM')) : ''} · <bdi>${esc((shops.find(s => s.id === o.shop) || {}).name || '')}</bdi></small>${(o.items || []).map(x => `<small>${x.q} × ${esc(x.name)}</small>`).join('')}</span><span></span><span class="price">${omr(o.total)}</span></div>`).join('') : '<p>ما عندك طلبات للحين.</p>') + '<div class="acts" style="margin-top:12px"><button type="button" data-back="1">رجوع للسلة</button></div>';
+    b.innerHTML = (l.length ? l.map(o => `<div class="row"><span><b dir="ltr">${esc(o.no)}</b><small>${o.createdAt ? esc(new Date(o.createdAt.seconds * 1000).toLocaleString('ar-OM')) : ''} · <bdi>${esc((shops.find(s => s.id === o.shop) || {}).name || '')}</bdi></small>${(o.items || []).map(x => `<small>${x.q} × ${esc(x.name)}</small>`).join('')}</span><span></span><span class="price">${omr(o.total)}<small>${esc(STATUSES[o.status] || STATUSES.new)}</small></span></div>`).join('') : '<p>ما عندك طلبات للحين.</p>') + '<div class="acts" style="margin-top:12px"><button type="button" data-back="1">رجوع للسلة</button></div>';
   } catch (e) { b.innerHTML = '<p>ما قدرنا نجيب طلباتك.</p><div class="acts"><button type="button" data-back="1">رجوع للسلة</button></div>'; }
 }
 
@@ -290,6 +290,8 @@ async function submitOrder(sid, f) {
         order.no = ({ cookiezu: 'C', rudsfork: 'R', collab: 'T' }[sid] || 'X') + '-' + String(n).padStart(4, '0');
         t.set(fs.doc(fs.collection(db, 'orders')), { ...order, createdAt: fs.serverTimestamp() });
       });
+      // متابعة الطلب: لو القواعد الجديدة للحين ما انتشرت، الطلب يمشي عادي
+      fs.setDoc(fs.doc(db, 'track', trackKey(order.no, order.phone)), { no: order.no, shop: sid, status: 'new', at: fs.serverTimestamp() }).catch(e => console.warn('track', e));
     }
     if (user && db) fs.setDoc(fs.doc(db, 'customers', user.uid), { name, phone: '+968' + ph }).then(() => profile = { name, phone: '+968' + ph }).catch(() => {});
     await sendEmails(order);
@@ -348,7 +350,7 @@ function showInvoice(o, when) {
       <button type="button" id="invCopy">انسخ الفاتورة</button>
       ${o.pay === 'instagram' && s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">افتح حساب المحل</a>` : ''}
     </div>
-    <p class="note noprint" id="invNote">${sent.buyer ? 'أرسلنا تأكيد الطلب والفاتورة لإيميلك. ' : 'احفظ الفاتورة، ما قدرنا نرسلها لإيميلك. '}المحل يتواصل معك على رقمك.</p>
+    <p class="note noprint" id="invNote">${sent.buyer ? 'أرسلنا تأكيد الطلب والفاتورة لإيميلك. ' : 'احفظ الفاتورة، ما قدرنا نرسلها لإيميلك. '}المحل يتواصل معك على رقمك، وتقدر تتابع حالة طلبك من «تتبع طلبي» فوق.</p>
   </div>`;
   document.getElementById('invPrint').onclick = () => window.print();
   document.getElementById('invCopy').onclick = () => navigator.clipboard.writeText(txt)
@@ -386,9 +388,43 @@ document.addEventListener('click', e => {
     });
   }
   if (d.back) drawCart();
+  if (d.track) trackLookup();
 });
 const dlg = document.getElementById('cart');
 document.getElementById('cartBtn').onclick = () => { drawCart(); dlg.showModal(); };
+// تتبع طلبي: رقم الطلب + رقم الهاتف
+function drawTrack() {
+  document.getElementById('ct').textContent = 'تتبع طلبي';
+  document.getElementById('cartBody').innerHTML = `<form id="tf" novalidate>
+    <label class="f" for="tNo">رقم الطلب (موجود في الفاتورة، مثل C-0001)</label>
+    <input type="text" id="tNo" dir="ltr" autocomplete="off" maxlength="12" placeholder="C-0001">
+    <label class="f" for="tPh">رقم الهاتف اللي كتبته في الطلب</label>
+    <div class="tel"><span>+968</span><input type="tel" id="tPh" inputmode="numeric" maxlength="8" placeholder="9XXXXXXX"></div>
+    <p class="err" id="tMsg"></p>
+    <div class="acts"><button type="button" data-track="1">شوف حالة الطلب</button></div>
+    <div id="tOut"></div></form>`;
+  document.getElementById('tf').onsubmit = e => { e.preventDefault(); trackLookup(); };
+}
+async function trackLookup() {
+  const msg = document.getElementById('tMsg'), out = document.getElementById('tOut');
+  const m = document.getElementById('tNo').value.trim().toUpperCase().match(/^([A-Z])\s*-?\s*(\d{1,6})$/);
+  const ph = document.getElementById('tPh').value.replace(/\D/g, '');
+  out.innerHTML = '';
+  if (!m) return msg.textContent = 'اكتب رقم الطلب مثل C-0001.';
+  if (ph.length !== 8) return msg.textContent = 'رقم الهاتف لازم 8 أرقام.';
+  if (!db) return msg.textContent = 'لحظة، الموقع للحين يتحمّل. جرب بعد ثواني.';
+  msg.textContent = 'جاري البحث...';
+  const no = m[1] + '-' + m[2].padStart(4, '0');
+  try {
+    const d = await fs.getDoc(fs.doc(db, 'track', trackKey(no, ph)));
+    if (!d.exists()) { msg.textContent = 'ما لقينا طلب بهذا الرقم وهذا الهاتف. تأكد منهم.'; return; }
+    const t = d.data(), s = shops.find(x => x.id === t.shop), steps = ['new', 'preparing', 'ready', 'done'];
+    msg.textContent = '';
+    out.innerHTML = `<div class="box"><b dir="ltr">${esc(t.no)}</b> · <bdi>${esc(s ? s.name : '')}</bdi><br>الحالة: <b>${esc(STATUSES[t.status] || STATUSES.new)}</b>${t.at ? `<br><small>آخر تحديث: ${esc(new Date(t.at.seconds * 1000).toLocaleString('ar-OM'))}</small>` : ''}</div>
+      ${t.status === 'cancelled' ? '<p>الطلب ملغي. تواصل مع المحل لو عندك سؤال.</p>' : `<ol class="steps">${steps.map((k, i) => `<li class="${i <= steps.indexOf(t.status) ? 'on' : ''}">${STATUSES[k]}</li>`).join('')}</ol>`}`;
+  } catch (e) { console.warn(e); msg.textContent = 'ما قدرنا نجيب حالة الطلب، حاول مرة ثانية.'; }
+}
+document.getElementById('trackBtn').onclick = () => { drawTrack(); dlg.showModal(); };
 document.getElementById('closeCart').onclick = () => dlg.close();
 
 render();

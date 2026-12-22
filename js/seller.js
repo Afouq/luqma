@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc } from './menu.js?v=22';
-import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=22';
+import { shops, pid, omr, esc, STATUSES, trackKey } from './menu.js?v=28';
+import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=28';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = id => document.getElementById(id);
@@ -290,6 +290,7 @@ function openShop(sid) {
       ${esc(o.name)} · <a href="tel:${esc(o.phone)}" dir="ltr">${esc(o.phone)}</a>${o.email ? ` · <span dir="ltr">${esc(o.email)}</span>` : ''}
       <ul>${(o.items || []).map(x => `<li>${x.q} × ${esc(x.name)}${x.vt ? ' (' + esc(x.vt) + ')' : ''}${x.opts?.length ? ' [' + esc(x.opts.join(' / ')) + ']' : ''} = ${omr(x.p * x.q)}</li>`).join('')}</ul>
       <b>المجموع: ${omr(o.total)}</b> · ${o.pay === 'transfer' ? 'الإيصال مرفوع' : 'الإيصال في انستقرام'}
+      <div class="row" style="margin-top:6px;align-items:center;gap:8px"><label for="st-${esc(o.id)}">حالة الطلب</label><select id="st-${esc(o.id)}" data-status="${esc(o.id)}" data-shop="${esc(o.shop)}" data-no="${esc(o.no)}" data-phone="${esc(o.phone)}">${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}" ${(o.status || 'new') === k ? 'selected' : ''}>${v}</option>`).join('')}</select><span class="msg" data-smsg="${esc(o.id)}"></span></div>
       ${o.receipt ? `<img src="${o.receipt}" alt="إيصال الدفع" data-big="1">` : ''}
     </div>`).join('') : '<p>ما في طلبات للحين.</p>';
   };
@@ -298,6 +299,17 @@ function openShop(sid) {
   }, e => { console.error(e); if (shopId === sid) $('orders').innerHTML = '<p>ما قدرنا نجيب الطلبات.</p>'; }));
   watch(sid);
   if (sid !== 'collab') watch('collab');
+  $('orders').onchange = async e => {
+    const sel = e.target.closest('select[data-status]'); if (!sel) return;
+    const m = $('orders').querySelector(`[data-smsg="${sel.dataset.status}"]`), status = sel.value;
+    m.textContent = 'جاري الحفظ...';
+    try {
+      const b = F.writeBatch(db);
+      b.update(F.doc(db, 'orders', sel.dataset.status), { status });
+      b.set(F.doc(db, 'track', trackKey(sel.dataset.no, sel.dataset.phone)), { no: sel.dataset.no, shop: sel.dataset.shop, status, at: F.serverTimestamp() });
+      await b.commit(); m.textContent = 'انحفظ ✓';
+    } catch (er) { console.error(er); m.textContent = 'ما انحفظ. تأكد إن قواعد قاعدة البيانات الجديدة منشورة.'; }
+  };
   $('orders').onclick = e => { const i = e.target.closest('img[data-big]'); if (i) { $('bigImg').src = i.src; $('big').showModal(); } };
 }
 
