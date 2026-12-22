@@ -115,7 +115,7 @@ function openShop(sid) {
           <input type="text" data-has="1" placeholder="مثل باني بوري، ورق عنب" value="${esc(k.has.join('، '))}">
           <label>ليس إلزامي: المشتري يختار منها اللي يبي أو ما يختار شي (بينها فاصلة)</label>
           <input type="text" data-opt="1" placeholder="مثل رمان، بطاطس عمان" value="${esc(k.opt.join('، '))}">
-          <label>إلزامي باختيار: المشتري لازم يختار واحد من خيارين أو أكثر</label>
+          <label>إلزامي باختيار: المشتري لازم يختار من خيارين أو أكثر. حدد كم يختار، ولو تبي يقدر يزيد اكتب سعر كل خيار زيادة</label>
           <div data-groups="1">${k.pick.map(g => groupRow(g)).join('')}</div>
           <button type="button" class="alt" data-addgroup="1">+ إلزامي باختيار (مثل الصوص)</button>`; })()}
           <label>إضافات بسعر (اختياري)</label>
@@ -134,7 +134,7 @@ function openShop(sid) {
   };
   const sizeRow = v => `<div class="row" data-size="1" data-l="${esc(v.l || '')}" data-p0="${v.p ?? ''}" style="margin:4px 0"><input type="text" data-st="1" placeholder="الحجم (مثل صغير)" value="${esc(v.t || '')}" style="flex:2 1 140px"><input type="number" data-sp="1" min="0" step="0.001" placeholder="السعر" value="${v.p ?? ''}" style="flex:1 1 90px"><button type="button" class="alt" data-rm="1" aria-label="احذف">×</button></div>`;
   const extraRow = x => `<div class="row" data-extra="1" style="margin:4px 0"><input type="text" data-xt="1" placeholder="الإضافة (مثل صوص زيادة)" value="${esc(x.t || '')}" style="flex:2 1 140px"><input type="number" data-xp="1" min="0" step="0.001" placeholder="السعر" value="${x.p ?? ''}" style="flex:1 1 90px"><button type="button" class="alt" data-rm="1" aria-label="احذف">×</button></div>`;
-  const groupRow = g => `<div class="row" data-group="1" style="margin:4px 0"><input type="text" data-gt="1" placeholder="العنوان (مثل الصوص)" value="${esc(g.t || '')}" style="flex:1 1 120px"><input type="text" data-gi="1" placeholder="الخيارات، بينها فاصلة (مثل بستاشيو، شوكليت)" value="${esc((g.i || []).join('، '))}" style="flex:2 1 200px"><button type="button" class="alt" data-rm="1" aria-label="احذف">×</button></div>`;
+  const groupRow = g => `<div class="row" data-group="1" style="margin:4px 0"><input type="text" data-gt="1" placeholder="العنوان (مثل الصوص)" value="${esc(g.t || '')}" style="flex:1 1 120px"><input type="text" data-gi="1" placeholder="الخيارات، بينها فاصلة (مثل بستاشيو، شوكليت)" value="${esc((g.i || []).join('، '))}" style="flex:2 1 200px"><input type="number" data-gn="1" min="1" step="1" placeholder="كم يختار" title="كم خيار يختار المشتري" value="${g.n || 1}" style="flex:0 1 90px"><input type="number" data-gx="1" min="0" step="0.001" placeholder="سعر كل زيادة" title="لو تبي المشتري يقدر يختار أكثر، اكتب سعر كل خيار زيادة. فاضي يعني ما يقدر يزيد" value="${g.xp || ''}" style="flex:0 1 120px"><button type="button" class="alt" data-rm="1" aria-label="احذف">×</button></div>`;
   // تقسيم خيارات الطبق للخانات الثلاث (والأطباق القديمة: الإلزامي من المنيو الأصلي لو البائع ما حدده)
   const splitOpts = d => {
     const base = s.products.find((p, i) => pid(sid, i) === d.id);
@@ -143,7 +143,7 @@ function openShop(sid) {
       const r = 'r' in g ? (g.r || []) : (((base?.o || []).find(b => b.t === g.t)?.r) || []);
       (g.i || []).forEach(x => { if (r.includes(x)) { if (!has.includes(x)) has.push(x); } });
       const free = (g.i || []).filter(x => !r.includes(x));
-      if (g.one) { if (free.length) pick.push({ t: g.t, i: free }); }
+      if (g.one) { if (free.length) pick.push({ t: g.t, i: free, n: g.n, xp: g.xp }); }
       else free.forEach(x => { if (!opt.includes(x)) opt.push(x); });
     });
     return { has, opt, pick };
@@ -182,7 +182,7 @@ function openShop(sid) {
     const o = [
       ...(has.length ? [{ t: 'مكونات الطبق', i: has, r: has }] : []),
       ...(opt.length ? [{ t: 'اختياراتك', i: opt, r: [] }] : []),
-      ...[...c.querySelectorAll('[data-group]')].map(r => ({ t: r.querySelector('[data-gt]').value.trim(), i: list(r.querySelector('[data-gi]')), r: [], one: true })).filter(g => g.t && g.i.length)
+      ...[...c.querySelectorAll('[data-group]')].map(r => ({ t: r.querySelector('[data-gt]').value.trim(), i: list(r.querySelector('[data-gi]')), r: [], one: true, n: Math.max(1, Math.round(+r.querySelector('[data-gn]').value || 1)), xp: Math.max(0, Math.round((+r.querySelector('[data-gx]').value || 0) * 1000) / 1000) })).filter(g => g.t && g.i.length)
     ];
     const x = [...c.querySelectorAll('[data-extra]')].map(r => {
       const t = r.querySelector('[data-xt]').value.trim(), pr = Math.round(parseFloat(r.querySelector('[data-xp]').value) * 1000) / 1000;

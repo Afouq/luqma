@@ -75,7 +75,7 @@ const card = (s, p) => {
   return `<article class="card${st.ok ? '' : ' off'}"><div class="pic"><img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy"></div><div class="body"><h3>${esc(p.name)}</h3>${p.note ? `<div>${esc(p.note)}</div>` : ''}
   ${(p.v || []).length > 1 ? `<div class="opts"><div>${p.v.map((v, j) => `<label><input type="radio" name="v-${id}" value="${j}" ${j ? '' : 'checked'}>${esc(v.t)} = <b>${esc(v.l)}</b></label>`).join('')}</div></div>` : `<div class="price">${esc(p.v[0].l)}${p.v[0].t ? ' ' + esc(p.v[0].t) : ''}</div>`}
   ${(() => { const req = (p.o || []).flatMap(g => g.i.filter(x => (g.r || []).includes(x))); return req.length ? `<div class="has">يحتوي هذا الطبق على: ${req.map(esc).join('، ')}</div>` : ''; })()}
-      ${(p.o || []).map((g, k) => { const free = g.i.filter(x => !(g.r || []).includes(x)); return free.length ? `<div class="opts"><b>${esc(g.t)}${g.one ? ' (اختار واحد)' : ''}</b><div>${free.map(x => `<label><input type="${g.one ? 'radio' : 'checkbox'}" ${g.one ? `name="g-${esc(id)}-${k}"` : ''} data-g="${k}" value="${esc(x)}">${esc(x)}</label>`).join('')}</div></div>` : ''; }).join('')}
+      ${(p.o || []).map((g, k) => { const free = g.i.filter(x => !(g.r || []).includes(x)); return free.length ? (() => { const n = Math.max(1, +g.n || 1), xp = Number(g.xp) || 0, radio = g.one && n === 1 && !xp; return `<div class="opts"><b>${esc(g.t)}${g.one ? ` (اختار ${n === 1 ? 'واحد' : n}${xp ? `، وكل زيادة +${xp.toFixed(3)}` : ''})` : ''}</b><div>${free.map(x => `<label><input type="${radio ? 'radio' : 'checkbox'}" ${radio ? `name="g-${esc(id)}-${k}"` : ''} data-g="${k}" value="${esc(x)}">${esc(x)}</label>`).join('')}</div></div>`; })() : ''; }).join('')}
   ${(p.x || []).length ? `<div class="opts"><b>إضافات</b><div>${p.x.map((x, m) => `<label><input type="checkbox" data-x="${m}">${esc(x.t)} <b>+${Number(x.p).toFixed(3)}</b></label>`).join('')}</div></div>` : ''}
   ${st.ok ? (st.left != null ? `<div class="stock">باقي ${st.left}</div>` : '') : `<div class="stock">${st.why}</div>`}
   <button type="button" data-add="${s.id}:${esc(id)}" ${st.ok ? '' : 'disabled'}>${st.ok ? 'أضف للسلة' : st.why}</button></div></article>`;
@@ -98,12 +98,19 @@ function add(sid, id, el) {
   if (!st.ok) return false;
   if (st.left != null && inCart(id) >= st.left) { alertIn(el, `الكمية المتوفرة ${st.left} بس`); return false; }
   const j = +(el.querySelector(`input[name="v-${id}"]:checked`)?.value || 0), v = p.v[j];
-  const miss = (p.o || []).find((g, k) => g.one && g.i.some(x => !(g.r || []).includes(x)) && !el.querySelector(`input[data-g="${k}"]:checked`));
-  if (miss) { alertIn(el, `اختار ${miss.t} أول`); return false; }
-  const opts = (p.o || []).map((g, k) => { const c = [...el.querySelectorAll(`input[data-g="${k}"]:checked`)].map(x => x.value); return c.length ? g.t + ': ' + c.join('، ') : ''; }).filter(Boolean);
+  // إلزامي باختيار: لازم يختار العدد اللي حدده البائع، والزيادة بسعر لو البائع سمح
+  let more = 0;
+  for (const [k, g] of (p.o || []).entries()) {
+    if (!g.one || !g.i.some(x => !(g.r || []).includes(x))) continue;
+    const n = Math.max(1, +g.n || 1), xp = Number(g.xp) || 0, c = el.querySelectorAll(`input[data-g="${k}"]:checked`).length;
+    if (c < n) { alertIn(el, n === 1 ? `اختار ${g.t} أول` : `اختار ${n} من ${g.t}`); return false; }
+    if (c > n && !xp) { alertIn(el, `تقدر تختار ${n} بس من ${g.t}`); return false; }
+    more += (c - n) * xp;
+  }
+  const opts = (p.o || []).map((g, k) => { const c = [...el.querySelectorAll(`input[data-g="${k}"]:checked`)].map(x => x.value); const n = Math.max(1, +g.n || 1), xp = Number(g.xp) || 0; return c.length ? g.t + ': ' + c.join('، ') + (g.one && xp && c.length > n ? ` (${c.length - n} زيادة +${((c.length - n) * xp).toFixed(3)})` : '') : ''; }).filter(Boolean);
   const ex = [...el.querySelectorAll('input[data-x]:checked')].map(x => (p.x || [])[+x.dataset.x]).filter(Boolean);
   if (ex.length) opts.push('إضافات: ' + ex.map(x => x.t + ' +' + Number(x.p).toFixed(3)).join('، '));
-  const price = Math.round((v.p + ex.reduce((a, x) => a + Number(x.p), 0)) * 1000) / 1000;
+  const price = Math.round((v.p + more + ex.reduce((a, x) => a + Number(x.p), 0)) * 1000) / 1000;
   const key = [sid, id, j, ...opts].join('|');
   const same = cart.find(x => x.key === key);
   if (same) same.q++; else cart.push({ key, pid: id, sid, name: p.name, vt: v.t, p: price, opts, q: 1 });
