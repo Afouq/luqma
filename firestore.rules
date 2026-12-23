@@ -107,7 +107,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'ready'])
         && validStatus(request.resource.data.status)
         && validReady(request.resource.data);
-      allow delete: if isAdmin();
+      // الحذف: البائعة لطلبات محلها، والمسؤولة للكل
+      allow delete: if canManage(resource.data.shop);
     }
 
     // متابعة الطلب برقم الهاتف: track/{آخر 8 أرقام}/o/{رقم الطلب}
@@ -128,7 +129,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'at', 'ready'])
         && validStatus(request.resource.data.status)
         && validReady(request.resource.data);
-      allow delete: if isAdmin();
+      allow delete: if resource == null || canManage(resource.data.shop);
     }
 
     // تقييم الأطباق: ratings/{الطبق}/r/{رقم الطلب في قاعدة البيانات}
@@ -140,7 +141,9 @@ service cloud.firestore {
         && request.resource.data.at == request.time
         && get(/databases/$(database)/documents/orders/$(oid)).data.status == 'done'
         && pid in get(/databases/$(database)/documents/orders/$(oid)).data.pids;
-      allow delete: if isAdmin();
+      // يتحذف التقييم مع طلبه
+      allow delete: if isAdmin() || (exists(/databases/$(database)/documents/orders/$(oid))
+        && canManage(get(/databases/$(database)/documents/orders/$(oid)).data.shop));
     }
   }
 }

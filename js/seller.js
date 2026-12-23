@@ -295,6 +295,20 @@ function openShop(sid) {
   };
   const picked = new Set();
   let bulkNote = '';
+  // البائعة تحذف طلبات محلها، والمسؤولة تحذف الكل (طلبات التعاون للمسؤولة بس)
+  const canDel = o => isAdmin || (o.shop === sid && o.shop !== 'collab');
+  // الحذف نهائي: الطلب ووثيقة المتابعة وتقييماته
+  const delOrders = async l => {
+    for (let k = 0; k < l.length; k += 80) {
+      const b = F.writeBatch(db);
+      l.slice(k, k + 80).forEach(o => {
+        (o.pids || []).forEach(p => b.delete(F.doc(db, 'ratings', p, 'r', o.id)));
+        if (o.phone && o.no) b.delete(F.doc(db, 'track', trackPhone(o.phone), 'o', o.no));
+        b.delete(F.doc(db, 'orders', o.id));
+      });
+      await b.commit();
+    }
+  };
   const drawOrders = () => {
     drawSales();
     const list = Object.values(lists).flat();
@@ -302,9 +316,9 @@ function openShop(sid) {
     const day = new Date().toDateString();
     const bar = list.length ? `<div class="bulk"><b>تغيير أكثر من طلب مرة وحدة</b>
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="alt" data-pickall="today">اختار طلبات اليوم</button><button type="button" class="alt" data-pickall="all">اختار الكل</button><button type="button" class="alt" data-pickall="none">شيل الاختيار</button></div>
-      <div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><span>المختارة (<b id="pickN">${picked.size}</b>) تصير:</span><select id="bulkSt"><option value="">بدون تغيير الحالة</option>${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}" ${k === 'ready' ? 'selected' : ''}>${v}</option>`).join('')}</select><span>ويكون جاهز الساعة</span>${tpick('id="bulkRd"', '')}<button type="button" id="bulkGo">غيّر</button><span class="msg" id="bulkMsg">${esc(bulkNote)}</span></div></div>` : '';
+      <div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><span>المختارة (<b id="pickN">${picked.size}</b>) تصير:</span><select id="bulkSt"><option value="">بدون تغيير الحالة</option>${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}" ${k === 'ready' ? 'selected' : ''}>${v}</option>`).join('')}</select><span>ويكون جاهز الساعة</span>${tpick('id="bulkRd"', '')}<button type="button" id="bulkGo">غيّر</button></div><div class="row" style="gap:8px;margin-top:8px"><button type="button" class="del" id="bulkDel">احذف المختارة</button><span class="msg" id="bulkMsg">${esc(bulkNote)}</span></div></div>` : '';
     $('orders').innerHTML = list.length ? bar + list.map(o => `<div class="order">
-      <label class="pick"><input type="checkbox" data-pick="${esc(o.id)}" data-day="${o.createdAt && new Date(o.createdAt.seconds * 1000).toDateString() === day ? 1 : 0}" ${picked.has(o.id) ? 'checked' : ''}> اختيار</label>
+      <div class="otop"><label class="pick"><input type="checkbox" data-pick="${esc(o.id)}" data-day="${o.createdAt && new Date(o.createdAt.seconds * 1000).toDateString() === day ? 1 : 0}" ${picked.has(o.id) ? 'checked' : ''}> اختيار</label>${canDel(o) ? `<button type="button" class="del" data-delone="${esc(o.id)}">احذف الطلب</button>` : ''}</div>
       <b>طلب <span dir="ltr">${esc(o.no)}</span></b>${o.shop === 'collab' && sid !== 'collab' ? ' <span class="tag">تعاون</span>' : ''} · ${o.createdAt ? esc(new Date(o.createdAt.seconds * 1000).toLocaleString('ar-OM')) : ''}<br>
       ${esc(o.name)} · <a href="tel:${esc(o.phone)}" dir="ltr">${esc(o.phone)}</a>${o.email ? ` · <span dir="ltr">${esc(o.email)}</span>` : ''}
       <ul>${(o.items || []).map(x => `<li>${x.q} × ${esc(x.name)}${x.vt ? ' (' + esc(x.vt) + ')' : ''}${x.opts?.length ? ' [' + esc(x.opts.join(' / ')) + ']' : ''} = ${omr(x.p * x.q)}</li>`).join('')}</ul>
@@ -353,6 +367,26 @@ function openShop(sid) {
       $('orders').querySelectorAll('input[data-pick]').forEach(c => { c.checked = pa.dataset.pickall === 'all' || (pa.dataset.pickall === 'today' && c.dataset.day === '1'); if (c.checked) picked.add(c.dataset.pick); });
       $('pickN').textContent = picked.size;
       if (pa.dataset.pickall === 'today' && !picked.size) $('bulkMsg').textContent = 'ما في طلبات اليوم.';
+      return;
+    }
+    const d1 = e.target.closest('[data-delone]');
+    if (d1) {
+      const o = Object.values(lists).flat().find(x => x.id === d1.dataset.delone); if (!o) return;
+      if (!confirm(`تحذفين الطلب ${o.no}؟ الحذف نهائي وما يرجع.`)) return;
+      d1.disabled = true;
+      try { await delOrders([o]); picked.delete(o.id); bulkNote = `انحذف الطلب ${o.no} ✓`; drawOrders(); }
+      catch (er) { console.error(er); d1.disabled = false; alert('ما انحذف. تأكدي إن قواعد قاعدة البيانات الجديدة منشورة.'); }
+      return;
+    }
+    if (e.target.closest('#bulkDel')) {
+      const all = Object.values(lists).flat(), sel = all.filter(o => picked.has(o.id));
+      if (!sel.length) return $('bulkMsg').textContent = 'اختاري طلب واحد على الأقل.';
+      const ok = sel.filter(canDel), skip = sel.length - ok.length;
+      if (!ok.length) return $('bulkMsg').textContent = 'طلبات التعاون تحذفها المسؤولة بس.';
+      if (!confirm(`تحذفين ${ok.length} ${ok.length === 1 ? 'طلب' : ok.length === 2 ? 'طلبين' : 'طلبات'}؟ الحذف نهائي وما يرجع.${skip ? `\n(${skip} من طلبات التعاون ما بتنحذف، تحذفها المسؤولة.)` : ''}`)) return;
+      $('bulkMsg').textContent = 'جاري الحذف...';
+      try { await delOrders(ok); ok.forEach(o => picked.delete(o.id)); bulkNote = `انحذف ${ok.length} ${ok.length === 1 ? 'طلب' : ok.length === 2 ? 'طلبين' : 'طلبات'} ✓`; drawOrders(); }
+      catch (er) { console.error(er); $('bulkMsg').textContent = 'ما انحذف. تأكدي إن قواعد قاعدة البيانات الجديدة منشورة.'; }
       return;
     }
     if (e.target.closest('#bulkGo')) {

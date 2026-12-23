@@ -54,7 +54,10 @@ dialog img{max-width:100%;display:block}
 .stat b{font-size:22px}
 .top{margin:6px 0 0;padding-inline-start:20px}
 .bulk{border:2px dashed var(--ink);border-radius:14px;padding:10px 12px;margin-bottom:12px}
-.pick{display:inline-flex;align-items:center;gap:6px;font-weight:700;margin-bottom:4px}
+.otop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.pick{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+button.del{background:transparent;color:#a3261f;border-color:#a3261f;min-height:38px;padding:0 14px;font-size:15px}
+button.del:hover,button.del:focus-visible{background:#a3261f;color:#fff}
 .pick input{width:22px;height:22px}
 .tp{display:inline-flex;align-items:center;gap:3px}
 .tp select{min-width:58px}
@@ -123,6 +126,6 @@ dialog img{max-width:100%;display:block}
   </div>
 </main>
 <dialog id="big"><img id="bigImg" alt="إيصال الدفع"><div class="row" style="padding:10px"><button type="button" id="bigClose">إغلاق</button></div></dialog>
-<script type="module" src="js/seller.js?v=33"></script>
+<script type="module" src="js/seller.js?v=35"></script>
 </body>
 </html>
