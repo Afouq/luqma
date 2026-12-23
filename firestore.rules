@@ -16,6 +16,13 @@ service cloud.firestore {
     function validStatus(x) { return x in ['new', 'preparing', 'ready', 'done', 'cancelled']; }
     // وقت الجاهزية بالساعة، مثل 16:00، أو فاضي
     function validReady(d) { return !('ready' in d) || (d.ready is string && d.ready.matches('^(([01][0-9]|2[0-3]):[0-5][0-9])?$')); }
+    // المحل في إجازة الحين؟ (ما يستقبل طلبات جديدة)
+    function onVacation(shop) {
+      let p = /databases/$(database)/documents/shops/$(shop);
+      return exists(p) && get(p).data.get('vac', false) == true
+        && get(p).data.get('vacToTs', null) is timestamp && request.time < get(p).data.vacToTs
+        && (!(get(p).data.get('vacFromTs', null) is timestamp) || request.time >= get(p).data.vacFromTs);
+    }
     function validDish(d) {
       return validShop(d.shop)
         && d.name is string && d.name.size() > 0 && d.name.size() <= 80
@@ -50,11 +57,17 @@ service cloud.firestore {
       allow update: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
     }
 
-    // بيانات المحل (إيميل الطلبات ورقم التحويل والشعار والألوان): الكل يقرأ، البائع يعدل محله
+    // بيانات المحل (إيميل الطلبات ورقم التحويل والشعار والألوان ووضع الإجازة): الكل يقرأ، البائع يعدل محله
     match /shops/{shop} {
       allow read: if true;
       allow write: if validShop(shop) && canManage(shop)
-        && request.resource.data.keys().hasOnly(['email', 'transfer', 'logo', 'c1', 'c2', 'c3'])
+        && request.resource.data.keys().hasOnly(['email', 'transfer', 'logo', 'c1', 'c2', 'c3', 'vac', 'vacFrom', 'vacTo', 'vacMsg', 'vacFromTs', 'vacToTs'])
+        && (!('vac' in request.resource.data) || request.resource.data.vac is bool)
+        && (!('vacMsg' in request.resource.data) || (request.resource.data.vacMsg is string && request.resource.data.vacMsg.size() <= 200))
+        && (!('vacFrom' in request.resource.data) || (request.resource.data.vacFrom is string && request.resource.data.vacFrom.size() <= 10))
+        && (!('vacTo' in request.resource.data) || (request.resource.data.vacTo is string && request.resource.data.vacTo.size() <= 10))
+        && (!('vacFromTs' in request.resource.data) || request.resource.data.vacFromTs == null || request.resource.data.vacFromTs is timestamp)
+        && (!('vacToTs' in request.resource.data) || request.resource.data.vacToTs == null || request.resource.data.vacToTs is timestamp)
         && request.resource.data.email is string && request.resource.data.email.size() < 100
         && request.resource.data.transfer is string && request.resource.data.transfer.size() < 20
         && (!('logo' in request.resource.data) || request.resource.data.logo == null || (request.resource.data.logo is string && request.resource.data.logo.size() < 400000))
@@ -88,6 +101,7 @@ service cloud.firestore {
         && request.resource.data.email is string && request.resource.data.email.size() < 100
         && request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
         && validShop(request.resource.data.shop)
+        && !onVacation(request.resource.data.shop)
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
         && request.resource.data.phone is string

@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc, STATUSES, trackPhone, readyText } from './menu.js?v=33';
-import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=33';
+import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify } from './menu.js?v=36';
+import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=36';
 
 
 const SITE = 'لقمة هنية';
@@ -42,6 +42,16 @@ async function initFirebase() {
   });
 }
 
+// وضع الإجازة: من يوم البداية لين يوم الرجوع (بتوقيت مسقط)، ويرجع الطلب تلقائي يوم الرجوع
+const todayOM = () => new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+function vacOf(sid) {
+  const i = shopInfo[sid] || {}, d = todayOM();
+  if (i.vac !== true || !/^\d{4}-\d{2}-\d{2}$/.test(i.vacTo || '') || d >= i.vacTo || (i.vacFrom && d < i.vacFrom)) return null;
+  return { to: i.vacTo, msg: i.vacMsg || '' };
+}
+const dayText = ymd => new Date(ymd + 'T12:00:00+04:00').toLocaleDateString('ar-OM', { weekday: 'long', day: 'numeric', month: 'long' });
+const vacNote = sid => { const v = vacOf(sid); return v ? `<div class="vac" role="status"><b>المطبخ في إجازة مؤقتة، ويرجع يستقبل الطلبات يوم ${esc(dayText(v.to))}.</b>${v.msg ? `<br>${esc(v.msg)}` : ''}</div>` : ''; };
+
 // حالة المنتج من لوحة البائع
 function state(id) {
   const s = stock[id];
@@ -72,7 +82,7 @@ const save = () => { try { localStorage.setItem('luqma-cart', JSON.stringify(car
 const inCart = id => cart.filter(x => x.pid === id).reduce((a, b) => a + b.q, 0);
 
 const card = (s, p) => {
-  const id = p.id, st = state(id);
+  const id = p.id, st = vacOf(s.id) ? { ok: false, why: 'المطبخ في إجازة' } : state(id);
   return `<article class="card${st.ok ? '' : ' off'}"><div class="pic"><img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy"></div><div class="body"><h3>${esc(p.name)}</h3><div class="stars" data-stars="${esc(id)}"></div>${p.note ? `<div>${esc(p.note)}</div>` : ''}
   ${(p.v || []).length > 1 ? `<div class="opts"><div>${p.v.map((v, j) => `<label><input type="radio" name="v-${id}" value="${j}" ${j ? '' : 'checked'}>${esc(v.t)} = <b>${esc(v.l)}</b></label>`).join('')}</div></div>` : `<div class="price">${esc(p.v[0].l)}${p.v[0].t ? ' ' + esc(p.v[0].t) : ''}</div>`}
   ${(() => { const req = (p.o || []).flatMap(g => g.i.filter(x => (g.r || []).includes(x))); return req.length ? `<div class="has">يحتوي هذا الطبق على: ${req.map(esc).join('، ')}</div>` : ''; })()}
@@ -95,14 +105,14 @@ function applyTheme() {
   ['c1', 'c2', 'c3'].forEach(k => r.setProperty('--' + k, isHex(i[k]) ? i[k] : (t[k] || '')));
 }
 applyTheme();
-const shopHero = s => `<header class="band shophero"><div class="wrap">${logoOf(s) ? `<img src="${esc(logoOf(s))}" alt="شعار ${esc(s.name)}">` : ''}<h1><bdi>${esc(s.name)}</bdi></h1>${s.handle ? `<div class="handle" dir="ltr">@${esc(s.handle)}</div>` : ''}${(s.bio || []).map(b => `<p>${esc(b)}</p>`).join('')}${s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a>` : ''}</div></header>`;
+const shopHero = s => `<header class="band shophero"><div class="wrap">${logoOf(s) ? `<img src="${esc(logoOf(s))}" alt="شعار ${esc(s.name)}">` : ''}<h1><bdi>${esc(s.name)}</bdi></h1>${s.handle ? `<div class="handle" dir="ltr">@${esc(s.handle)}</div>` : ''}${(s.bio || []).map(b => `<p>${esc(b)}</p>`).join('')}${vacNote(s.id)}${s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a>` : ''}</div></header>`;
 function render() { renderInner(); paintStars(); loadStars(); }
 function renderInner() {
   const cl = document.getElementById('collabLink'); if (cl) cl.hidden = !(collabOn && productsOf(shops.find(s => s.collab)).length);
   if (only) { const s = shops.find(x => x.id === only); document.getElementById('shops').innerHTML = shopHero(s) + `<section class="band shop" id="${s.id}"><div class="wrap"><div class="grid">${productsOf(s).map(p => card(s, p)).join('')}</div></div></section>`; count(); return; }
   document.getElementById('shops').innerHTML = shops.filter(s => !s.collab || (collabOn && productsOf(s).length)).map(s => `
   <section class="band shop" id="${s.id}"><div class="wrap">
-    <div class="shophead"><div>${logoOf(s) ? `<img class="logo" src="${esc(logoOf(s))}" alt="شعار ${esc(s.name)}">` : ''}<h2><bdi>${esc(s.name)}</bdi></h2>${s.handle ? `<div class="handle">@${esc(s.handle)}</div>` : ''}${s.about ? `<p class="about">${esc(s.about)}</p>` : ''}</div>
+    <div class="shophead"><div>${logoOf(s) ? `<img class="logo" src="${esc(logoOf(s))}" alt="شعار ${esc(s.name)}">` : ''}<h2><bdi>${esc(s.name)}</bdi></h2>${s.handle ? `<div class="handle">@${esc(s.handle)}</div>` : ''}${s.about ? `<p class="about">${esc(s.about)}</p>` : ''}${vacNote(s.id)}</div>
     ${s.collab ? '' : `<a class="ig" href="?shop=${s.id}">صفحة المحل</a>`}${s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستقرام</a>` : ''}</div>
     <div class="grid">${productsOf(s).map(p => card(s, p)).join('')}</div>
   </div></section>`).join('');
@@ -111,7 +121,7 @@ function renderInner() {
 const count = () => { document.getElementById('count').textContent = cart.reduce((a, b) => a + b.q, 0); save(); };
 
 function add(sid, id, el) {
-  const p = findDish(sid, id), st = state(id);
+  const p = findDish(sid, id), st = vacOf(sid) ? { ok: false } : state(id);
   if (!p) return false;
   if (!st.ok) return false;
   if (st.left != null && inCart(id) >= st.left) { alertIn(el, `الكمية المتوفرة ${st.left} بس`); return false; }
@@ -169,6 +179,7 @@ async function drawMine() {
 // ---------- إتمام الطلب ----------
 function drawCheckout(sid) {
   const s = shops.find(x => x.id === sid), l = cart.filter(x => x.sid === sid);
+  if (vacOf(sid)) { document.getElementById('ct').textContent = 'إتمام الطلب'; document.getElementById('cartBody').innerHTML = vacNote(sid) + '<p>تقدر تطلب من هذا المحل لما يرجع من الإجازة.</p><div class="acts"><button type="button" data-back="1">رجوع للسلة</button></div>'; return; }
   const num = conf(sid).transfer || 'يضاف قريبًا';
   document.getElementById('ct').textContent = 'إتمام الطلب';
   document.getElementById('cartBody').innerHTML = `
@@ -439,6 +450,7 @@ document.addEventListener('click', e => {
   if (d.back) drawCart();
   if (d.track) trackLookup();
   if (d.rate) rateDish(e.target.closest('[data-rate]'));
+  if (d.watch) watchOrders(d.watch, t);
 });
 const dlg = document.getElementById('cart');
 document.getElementById('cartBtn').onclick = () => { drawCart(); dlg.showModal(); };
@@ -470,9 +482,27 @@ async function trackLookup() {
       const s = shops.find(x => x.id === t.shop);
       const rate = t.status === 'done' && t.oid && Array.isArray(t.items) ? `<div class="rate"><b>قيّم طلبك:</b>${t.items.map(x => `<div class="rrow"><span>${esc(x.name)}</span>${rated(t.oid, x.pid) ? '<span>شكرًا على تقييمك ✓</span>' : `<span class="rs" role="group" aria-label="تقييم ${esc(x.name)}">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-rate="${n}" data-oid="${esc(t.oid)}" data-pid="${esc(x.pid)}" aria-label="${n} من 5">★</button>`).join('')}</span>`}</div>`).join('')}</div>` : '';
       return `<div class="box" style="margin-top:10px"><b dir="ltr">${esc(t.no)}</b> · <bdi>${esc(s ? s.name : '')}</bdi><br>الحالة: <b>${esc(STATUSES[t.status] || STATUSES.new)}</b>${readyText(t.ready) && !['done', 'cancelled'].includes(t.status) ? `<br>يكون جاهز: <b>${esc(readyText(t.ready))}</b>` : ''}${t.at ? `<br><small>آخر تحديث: ${esc(new Date(t.at.seconds * 1000).toLocaleString('ar-OM'))}</small>` : ''}${rate}</div>`;
-    }).join('');
+    }).join('') + (notifyOk() ? `<div class="acts" style="margin-top:12px"><button type="button" class="alt" data-watch="${ph}">${watching === trackPhone(ph) ? 'التنبيهات شغالة لطلباتك ✓' : 'نبهني لما تتغير حالة طلبي'}</button></div><p class="note"><small>التنبيه يوصلك والموقع مفتوح في الجوال، حتى لو كنت في تطبيق ثاني.</small></p>` : '');
   } catch (e) { console.warn(e); msg.textContent = e.code === 'permission-denied' ? 'متابعة الطلب للحين ما اشتغلت في الموقع. تواصل مع المحل.' : 'ما قدرنا نجيب حالة الطلب، حاول مرة ثانية.'; }
 }
+// تنبيه المشتري لما تتغير حالة طلبه (والموقع مفتوح)
+let watching = null, watchUnsub = null;
+async function watchOrders(ph, btn) {
+  const r = await notifyEnable();
+  if (r !== 'granted') { btn.textContent = 'التنبيهات مقفلة من المتصفح'; return; }
+  const key = trackPhone(ph); if (watchUnsub) watchUnsub();
+  let first = true; watching = key;
+  watchUnsub = fs.onSnapshot(fs.collection(db, 'track', key, 'o'), snap => {
+    if (!first) snap.docChanges().forEach(ch => {
+      const t = ch.doc.data();
+      if (ch.type === 'modified') notify(`طلبك ${t.no}`, `صار: ${STATUSES[t.status] || ''}${readyText(t.ready) && !['done', 'cancelled'].includes(t.status) ? ' · يكون جاهز ' + readyText(t.ready) : ''}`, './?track=1', 'track-' + t.no);
+    });
+    first = false;
+  }, e => console.warn(e));
+  btn.textContent = 'التنبيهات شغالة لطلباتك ✓';
+  notify('التنبيهات شغالة ✓', 'بيجيك تنبيه لما تتغير حالة طلبك.', './?track=1', 'test');
+}
+
 // التقييم: نجمة من 1 لـ 5 لكل طبق، مرة وحدة لكل طلب
 const ratedKey = 'luqma-rated';
 const rated = (oid, p) => (JSON.parse(localStorage.getItem(ratedKey) || '[]')).includes(oid + '/' + p);
@@ -505,6 +535,7 @@ function paintStars() {
   });
 }
 document.getElementById('trackBtn').onclick = () => { drawTrack(); dlg.showModal(); };
+if (new URLSearchParams(location.search).has('track')) { drawTrack(); dlg.showModal(); }
 document.getElementById('closeCart').onclick = () => dlg.close();
 
 render();

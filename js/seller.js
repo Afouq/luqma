@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc, STATUSES, trackPhone, readyText } from './menu.js?v=33';
-import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=33';
+import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify } from './menu.js?v=36';
+import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=36';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = id => document.getElementById(id);
@@ -87,7 +87,24 @@ function openShop(sid) {
     const t = s.theme || {}, hex = c => /^#[0-9a-fA-F]{6}$/.test(c || '');
     ['c1', 'c2', 'c3'].forEach(k => $('s' + k).value = hex(v[k]) ? v[k] : (t[k] || '#ffffff'));
     logoData = v.logo || null; showLogo();
+    $('vOn').checked = v.vac === true; $('vFrom').value = v.vacFrom || ''; $('vTo').value = v.vacTo || ''; $('vMsg').value = v.vacMsg || '';
   }));
+  $('vacWrap').hidden = sid === 'collab';
+  // وضع الإجازة
+  $('vf').onsubmit = async e => {
+    e.preventDefault();
+    const on = $('vOn').checked, from = $('vFrom').value, to = $('vTo').value, msg = $('vMsg').value.trim().slice(0, 150);
+    const today = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+    if (on && !to) return $('vmsg').textContent = 'اختاري يوم الرجوع.';
+    if (on && to <= (from || today)) return $('vmsg').textContent = 'يوم الرجوع لازم يكون بعد يوم البداية.';
+    const email = $('se').value.trim(), transfer = $('st').value.trim();
+    if (!validEmail(email) || !transfer) return $('vmsg').textContent = 'احفظي بيانات المحل فوق أول (الإيميل ورقم التحويل).';
+    const ts = d => d ? F.Timestamp.fromDate(new Date(d + 'T00:00:00+04:00')) : null;
+    try {
+      await F.setDoc(F.doc(db, 'shops', sid), { email, transfer, vac: on, vacFrom: from, vacTo: to, vacMsg: msg, vacFromTs: ts(from), vacToTs: ts(to) }, { merge: true });
+      $('vmsg').textContent = on ? `انحفظ ✓ الطلبات متوقفة لين يوم ${to}.` : 'انحفظ ✓ المحل يستقبل الطلبات.';
+    } catch (er) { console.error(er); $('vmsg').textContent = 'ما انحفظ. تأكدي إن قواعد قاعدة البيانات الجديدة منشورة.'; }
+  };
   let logoData = null;
   const showLogo = () => { const src = logoData || s.logo; $('slogo').hidden = !src; if (src) $('slogo').src = src; $('slogoRm').hidden = !logoData; };
   $('slogoIn').onchange = async e => {
@@ -102,7 +119,7 @@ function openShop(sid) {
     const email = $('se').value.trim(), transfer = $('st').value.trim();
     if (!validEmail(email)) return $('smsg').textContent = 'اكتب إيميل صحيح.';
     if (!transfer) return $('smsg').textContent = 'اكتب رقم التحويل.';
-    try { await F.setDoc(F.doc(db, 'shops', sid), { email, transfer, logo: logoData, c1: $('sc1').value, c2: $('sc2').value, c3: $('sc3').value }); $('smsg').textContent = 'انحفظ ✓'; }
+    try { await F.setDoc(F.doc(db, 'shops', sid), { email, transfer, logo: logoData, c1: $('sc1').value, c2: $('sc2').value, c3: $('sc3').value }, { merge: true }); $('smsg').textContent = 'انحفظ ✓'; }
     catch (er) { $('smsg').textContent = 'ما انحفظ. تأكد إن حسابك مربوط بهذا المحل، وإن قواعد قاعدة البيانات الجديدة منشورة.'; }
   };
 
@@ -280,7 +297,41 @@ function openShop(sid) {
       ${best.length ? `<b>أكثر الأطباق طلبًا هذا الشهر</b><ol class="top">${best.map(([n, t]) => `<li>${esc(n)}: ${t.q} · ${omr(t.m)}</li>`).join('')}</ol>` : '<p>ما في طلبات هذا الشهر للحين.</p>'}
       ${collab.length ? `<p>وطلبات التعاون هذا الشهر: ${collab.length} طلب بمجموع ${omr(sum(collab))} (مشتركة بين المحلين).</p>` : ''}
       <p><small>المبالغ من الطلبات اللي وصلت الموقع، وتشمل الطلبات اللي للحين ما تأكد دفعها.</small></p>` : '<p>ما في طلبات للحين.</p>';
+    drawCust(own, at, day, mon);
   };
+  // إحصائيات العملاء: من الطلبات نفسها، والزبون يتعرف برقم هاتفه
+  let cp = 'month';
+  const drawCust = (own, at, day, mon) => {
+    if (!own.length) { $('cust').innerHTML = '<p>ما في طلبات للحين.</p>'; return; }
+    const key = o => String(o.phone || '').replace(/\D/g, '').slice(-8);
+    const inP = o => { const d = at(o); return cp === 'all' || (d && (cp === 'today' ? d.toDateString() === day : d.getFullYear() + '-' + d.getMonth() === mon)); };
+    const first = {}, all = {};
+    own.forEach(o => { const k = key(o), t = at(o)?.getTime() ?? 0; if (!k) return; all[k] = (all[k] || 0) + 1; if (first[k] == null || t < first[k].t) first[k] = { t, o }; });
+    const per = {};
+    own.filter(inP).forEach(o => { const k = key(o); if (!k) return; const r = per[k] ||= { n: 0, m: 0, name: String(o.name || '').trim().split(/\s+/)[0] }; r.n++; r.m += Number(o.total) || 0; });
+    const ks = Object.keys(per), nw = ks.filter(k => inP(first[k].o)).length, ret = ks.filter(k => all[k] > 1).length;
+    const top = ks.map(k => [k, per[k]]).sort((a, b) => b[1].n - a[1].n || b[1].m - a[1].m).slice(0, 5);
+    const lbl = { today: 'اليوم', month: 'هذا الشهر', all: 'من البداية' };
+    const stat = (t, v, n) => `<div class="stat"><small>${t}</small><b>${v}</b>${n ? `<br><small>${n}</small>` : ''}</div>`;
+    $('cust').innerHTML = `<div class="cp" role="group" aria-label="الفترة">${Object.entries(lbl).map(([k, v]) => `<button type="button" class="alt" data-cp="${k}" aria-pressed="${cp === k}">${v}</button>`).join('')}</div>
+      ${ks.length ? `<div class="stats">${stat('العملاء', ks.length)}${stat('عملاء جدد', nw, 'أول طلب لهم في هذه الفترة')}${stat('عملاء رجعوا', ret, 'طلبوا أكثر من مرة')}${stat('نسبة الرجوع', Math.round(ret / ks.length * 100) + '%')}</div>
+      <b>أكثر العملاء طلبًا (${lbl[cp]})</b><ol class="top">${top.map(([k, r]) => `<li>${esc(r.name || 'زبون')} <span dir="ltr">••••${esc(k.slice(-3))}</span>: ${r.n} ${r.n === 1 ? 'طلب' : r.n === 2 ? 'طلبين' : 'طلبات'} · ${omr(r.m)}</li>`).join('')}</ol>` : `<p>ما في طلبات ${lbl[cp]}.</p>`}
+      <p><small>الحساب من طلبات محلك بس، والزبون يتعرف برقم هاتفه. يطلع الاسم الأول وآخر 3 أرقام بس.</small></p>`;
+  };
+  const paintNotif = () => {
+    const on = localStorage.getItem('luqma-notify') === '1' && notifyOk() && Notification.permission === 'granted';
+    $('notifBtn').textContent = on ? 'التنبيهات شغالة (اضغطي لإيقافها)' : 'شغّلي تنبيهات الطلبات';
+    if (!notifyOk()) { $('notifBtn').disabled = true; $('notifNote').textContent = 'هذا المتصفح ما يدعم التنبيهات. في الآيفون تشتغل بعد إضافة الموقع للشاشة الرئيسية.'; }
+  };
+  paintNotif();
+  $('notifBtn').onclick = async () => {
+    if (localStorage.getItem('luqma-notify') === '1' && Notification.permission === 'granted') { localStorage.removeItem('luqma-notify'); return paintNotif(); }
+    const r = await notifyEnable();
+    if (r === 'granted') { localStorage.setItem('luqma-notify', '1'); notify('التنبيهات شغالة ✓', 'بيجيك تنبيه بكل طلب جديد والصفحة مفتوحة.', 'seller.html', 'test'); }
+    else $('notifNote').textContent = 'التنبيهات مقفلة من المتصفح. افتحيها من إعدادات الموقع في المتصفح.';
+    paintNotif();
+  };
+  $('cust').onclick = e => { const b = e.target.closest('[data-cp]'); if (b) { cp = b.dataset.cp; drawOrders(); } };
   // اختيار الساعة بنظام 12 ساعة مع AM / PM، ويتخزن 16:00
   const tpick = (attr, val) => {
     const m = /^(\d{2}):(\d{2})$/.exec(val || ''), h = m ? +m[1] : null, mi = m ? m[2] : '00';
@@ -309,8 +360,20 @@ function openShop(sid) {
       await b.commit();
     }
   };
+  // طلب «وصل الطلب» من أكثر من ساعتين وما تغيّرت حالته
+  const isStale = o => (o.status || 'new') === 'new' && o.createdAt && Date.now() - o.createdAt.seconds * 1000 > 2 * 3600e3;
+  const reminded = new Set(JSON.parse(sessionStorage.getItem('luqma-reminded') || '[]'));
+  const remind = () => {
+    if (localStorage.getItem('luqma-notify') !== '1') return;
+    const l = (lists[sid] || []).filter(o => isStale(o) && !reminded.has(o.id)); if (!l.length) return;
+    l.forEach(o => reminded.add(o.id)); sessionStorage.setItem('luqma-reminded', JSON.stringify([...reminded]));
+    notify('طلبات تنتظر تحديث', `${l.length} ${l.length === 1 ? 'طلب' : l.length === 2 ? 'طلبين' : 'طلبات'} حالتها «وصل الطلب» من أكثر من ساعتين.`, 'seller.html', 'stale');
+  };
+  shopUnsub.push(() => clearInterval(remindT));
+  const remindT = setInterval(() => { remind(); drawOrders(); }, 10 * 60e3);
   const drawOrders = () => {
     drawSales();
+    remind();
     const list = Object.values(lists).flat();
     list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     const day = new Date().toDateString();
@@ -319,7 +382,7 @@ function openShop(sid) {
       <div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><span>المختارة (<b id="pickN">${picked.size}</b>) تصير:</span><select id="bulkSt"><option value="">بدون تغيير الحالة</option>${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}" ${k === 'ready' ? 'selected' : ''}>${v}</option>`).join('')}</select><span>ويكون جاهز الساعة</span>${tpick('id="bulkRd"', '')}<button type="button" id="bulkGo">غيّر</button></div><div class="row" style="gap:8px;margin-top:8px"><button type="button" class="del" id="bulkDel">احذف المختارة</button><span class="msg" id="bulkMsg">${esc(bulkNote)}</span></div></div>` : '';
     $('orders').innerHTML = list.length ? bar + list.map(o => `<div class="order">
       <div class="otop"><label class="pick"><input type="checkbox" data-pick="${esc(o.id)}" data-day="${o.createdAt && new Date(o.createdAt.seconds * 1000).toDateString() === day ? 1 : 0}" ${picked.has(o.id) ? 'checked' : ''}> اختيار</label>${canDel(o) ? `<button type="button" class="del" data-delone="${esc(o.id)}">احذف الطلب</button>` : ''}</div>
-      <b>طلب <span dir="ltr">${esc(o.no)}</span></b>${o.shop === 'collab' && sid !== 'collab' ? ' <span class="tag">تعاون</span>' : ''} · ${o.createdAt ? esc(new Date(o.createdAt.seconds * 1000).toLocaleString('ar-OM')) : ''}<br>
+      <b>طلب <span dir="ltr">${esc(o.no)}</span></b>${isStale(o) ? ' <span class="stale">ينتظر تحديث</span>' : ''}${o.shop === 'collab' && sid !== 'collab' ? ' <span class="tag">تعاون</span>' : ''} · ${o.createdAt ? esc(new Date(o.createdAt.seconds * 1000).toLocaleString('ar-OM')) : ''}<br>
       ${esc(o.name)} · <a href="tel:${esc(o.phone)}" dir="ltr">${esc(o.phone)}</a>${o.email ? ` · <span dir="ltr">${esc(o.email)}</span>` : ''}
       <ul>${(o.items || []).map(x => `<li>${x.q} × ${esc(x.name)}${x.vt ? ' (' + esc(x.vt) + ')' : ''}${x.opts?.length ? ' [' + esc(x.opts.join(' / ')) + ']' : ''} = ${omr(x.p * x.q)}</li>`).join('')}</ul>
       <b>المجموع: ${omr(o.total)}</b> · ${o.pay === 'transfer' ? 'الإيصال مرفوع' : 'الإيصال في انستقرام'}
@@ -327,8 +390,19 @@ function openShop(sid) {
       ${o.receipt ? `<img src="${o.receipt}" alt="إيصال الدفع" data-big="1">` : ''}
     </div>`).join('') : '<p>ما في طلبات للحين.</p>';
   };
+  // تنبيه بالطلب الجديد (بعد أول تحميل)، وإذا الزبون طلب قبل
+  const loaded = new Set(), seen = new Set();
   const watch = shopId => shopUnsub.push(F.onSnapshot(F.query(F.collection(db, 'orders'), F.where('shop', '==', shopId)), snap => {
-    lists[shopId] = []; snap.forEach(d => lists[shopId].push({ id: d.id, ...d.data() })); drawOrders();
+    const prev = Object.values(lists).flat();
+    lists[shopId] = []; snap.forEach(d => lists[shopId].push({ id: d.id, ...d.data() }));
+    if (loaded.has(shopId) && localStorage.getItem('luqma-notify') === '1') snap.docChanges().forEach(ch => {
+      if (ch.type !== 'added' || seen.has(ch.doc.id)) return;
+      seen.add(ch.doc.id);
+      const o = ch.doc.data(), k = String(o.phone || '').slice(-8), again = prev.some(x => String(x.phone || '').slice(-8) === k);
+      notify(`طلب جديد ${o.no || ''}${shopId === 'collab' ? ' (تعاون)' : ''}`, `${String(o.name || '').split(' ')[0]} · ${omr(o.total)}${again ? ' · زبون رجع يطلب' : ''} · ينتظر التأكيد`, 'seller.html', 'order-' + ch.doc.id);
+    });
+    loaded.add(shopId);
+    drawOrders();
   }, e => { console.error(e); if (shopId === sid) $('orders').innerHTML = '<p>ما قدرنا نجيب الطلبات.</p>'; }));
   watch(sid);
   if (sid !== 'collab') watch('collab');

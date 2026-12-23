@@ -31,3 +31,19 @@ export const readyText = r => {
   const h = +m[1];
   return `الساعة ${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`;
 };
+
+// تنبيهات المتصفح (تشتغل والصفحة مفتوحة، حتى لو بالخلفية)
+export const notifyOk = () => 'Notification' in window && 'serviceWorker' in navigator;
+export async function notifyEnable() {
+  if (!notifyOk()) return 'unsupported';
+  const r = await Notification.requestPermission();
+  if (r === 'granted') await navigator.serviceWorker.register('sw.js');
+  return r;
+}
+export async function notify(title, body, url, tag) {
+  if (!notifyOk() || Notification.permission !== 'granted') return;
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js');
+    await reg.showNotification(title, { body, tag, icon: 'img/logo.png', badge: 'img/logo.png', data: { url } });
+  } catch (e) { console.warn('notify', e); }
+}
