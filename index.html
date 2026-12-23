@@ -56,6 +56,15 @@ header p{margin:0 0 20px;max-width:34em;color:var(--ink)}
 .cta a:first-child{background:var(--ink);color:var(--sun)}
 svg.hero{width:100%;height:auto;display:block}
 @media(max-width:760px){header .wrap{grid-template-columns:minmax(0,1fr)}svg.hero{order:-1;max-height:300px}}
+/* الشريط فوق في الجوال: الشعار والاسم والسلة في سطر، والروابط في سطر تحته */
+@media(max-width:760px){
+  nav .wrap{gap:4px 2px;padding:8px 12px;justify-content:space-between}
+  nav a.brand{font-size:24px;gap:8px;order:0}
+  nav a.brand img{width:32px;height:32px}
+  #cartBtn{order:1;padding:8px 14px;min-height:40px;font-size:15px}
+  nav .wrap::after{content:"";order:2;flex-basis:100%;height:0}
+  nav .wrap>a:not(.brand),nav .wrap>.navbtn{order:3;font-size:14px;padding:6px 8px;min-height:36px;white-space:nowrap}
+}
 section.shop{border-top:2px solid var(--line)}
 .shophead{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:22px}
 h2{font:clamp(32px,4.5vw,46px)/1.05 Lalezar,Tajawal,sans-serif;margin:0}
