@@ -177,6 +177,17 @@ async function drawMine() {
 }
 
 // ---------- إتمام الطلب ----------
+// رقم الهاتف: أرقام بس، 8 بالضبط بعد +968، ويقول كم باقي
+function phoneOnly(inp) {
+  let hint = inp.parentElement.nextElementSibling;
+  if (!hint || !hint.classList.contains('phint')) { hint = document.createElement('small'); hint.className = 'phint'; inp.parentElement.after(hint); }
+  const upd = () => {
+    inp.value = inp.value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').slice(0, 8);
+    const n = inp.value.length;
+    hint.textContent = n === 8 ? '✓ 8 أرقام' : n ? `باقي ${8 - n} ${8 - n === 1 ? 'رقم' : 8 - n === 2 ? 'رقمين' : 'أرقام'} (الرقم لازم 8 أرقام)` : 'الرقم لازم 8 أرقام';
+  };
+  inp.addEventListener('input', upd); upd();
+}
 function drawCheckout(sid) {
   const s = shops.find(x => x.id === sid), l = cart.filter(x => x.sid === sid);
   if (vacOf(sid)) { document.getElementById('ct').textContent = 'إتمام الطلب'; document.getElementById('cartBody').innerHTML = vacNote(sid) + '<p>تقدر تطلب من هذا المحل لما يرجع من الإجازة.</p><div class="acts"><button type="button" data-back="1">رجوع للسلة</button></div>'; return; }
@@ -204,7 +215,7 @@ function drawCheckout(sid) {
     <label class="f" for="cEmail">الإيميل</label>
     <input type="email" id="cEmail" autocomplete="email" required maxlength="100" dir="ltr" value="${esc(user?.email || '')}" ${user ? 'readonly' : ''}>
     <label class="f" for="cPhone">رقم الهاتف</label>
-    <div class="tel"><span>+968</span><input type="tel" id="cPhone" inputmode="numeric" maxlength="8" placeholder="9XXXXXXX" required autocomplete="tel-national" value="${esc((profile?.phone || '').replace('+968', ''))}"></div>
+    <div class="tel"><span>+968</span><input type="tel" id="cPhone" inputmode="numeric" maxlength="8" minlength="8" pattern="[0-9]{8}" placeholder="9XXXXXXX" required autocomplete="tel-national" value="${esc((profile?.phone || '').replace('+968', ''))}"></div>
     <label class="f">طريقة الدفع</label>
     <div class="pay">
       <label><input type="radio" name="pay" value="transfer" checked><span>تحويل على رقم المحل وأرفع صورة الإيصال هنا</span></label>
@@ -222,7 +233,7 @@ function drawCheckout(sid) {
   const f = document.getElementById('co');
   f.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => { document.getElementById('acct').hidden = f.mode.value !== 'account'; }));
   const phone = document.getElementById('cPhone');
-  phone.addEventListener('input', () => { phone.value = phone.value.replace(/\D/g, '').slice(0, 8); });
+  phoneOnly(phone);
   f.querySelectorAll('input[name=pay]').forEach(r => r.addEventListener('change', () => {
     document.getElementById('rWrap').hidden = f.pay.value !== 'transfer';
   }));
@@ -260,7 +271,7 @@ const orderNo = () => {
 
 async function submitOrder(sid, f) {
   const err = document.getElementById('coErr'), btn = document.getElementById('coBtn');
-  const name = f.cName.value.trim(), ph = f.cPhone.value.trim(), pay = f.pay.value;
+  const name = f.cName.value.trim(), ph = f.cPhone.value.replace(/\D/g, ''), pay = f.pay.value;
   const file = f.cReceipt.files[0];
   const email = f.cEmail.value.trim();
   if (!name) return err.textContent = 'اكتب اسمك';
@@ -459,11 +470,12 @@ function drawTrack() {
   document.getElementById('ct').textContent = 'تتبع طلبي';
   document.getElementById('cartBody').innerHTML = `<form id="tf" novalidate>
     <label class="f" for="tPh">رقم الهاتف اللي طلبت به</label>
-    <div class="tel"><span>+968</span><input type="tel" id="tPh" inputmode="numeric" maxlength="8" placeholder="9XXXXXXX"></div>
+    <div class="tel"><span>+968</span><input type="tel" id="tPh" inputmode="numeric" maxlength="8" minlength="8" pattern="[0-9]{8}" placeholder="9XXXXXXX"></div>
     <p class="err" id="tMsg"></p>
     <div class="acts"><button type="button" data-track="1">شوف طلباتي</button></div>
     <div id="tOut"></div></form>`;
   document.getElementById('tf').onsubmit = e => { e.preventDefault(); trackLookup(); };
+  phoneOnly(document.getElementById('tPh'));
 }
 async function trackLookup() {
   const msg = document.getElementById('tMsg'), out = document.getElementById('tOut');
