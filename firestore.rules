@@ -5,14 +5,48 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.token.email in ['utasjana@gmail.com']; }
+    // المسؤولة الأساسية ثابتة هنا، والمسؤولين الإضافيين تضيفهم هي من اللوحة (لازم يدخلون بحساب Google)
+    function isOwner() { return signedIn() && request.auth.token.email == 'utasjana@gmail.com'; }
+    function isAdmin() {
+      return isOwner() || (signedIn() && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email)));
+    }
     function roleDoc() { return /databases/$(database)/documents/roles/$(request.auth.token.email); }
     function isSeller() { return signedIn() && exists(roleDoc()); }
+    // طلبات التعاون: يشوفها بائعين المحلين الأصليين بس
+    function collabSeller(s) { return s == 'collab' && isSeller() && get(roleDoc()).data.shop in ['cookiezu', 'rudsfork']; }
     // التعاون تتحكم فيه المسؤولة بس
     function canManage(shop) {
       return isAdmin() || (isSeller() && get(roleDoc()).data.shop == shop);
     }
-    function validShop(s) { return s in ['cookiezu', 'rudsfork', 'collab']; }
+    // المحلات الأصلية، والمتاجر اللي تضيفها المسؤولة (shops/{id} فيها custom = true)
+    function builtinShop(s) { return s in ['cookiezu', 'rudsfork', 'collab']; }
+    function validShop(s) {
+      return builtinShop(s) || (exists(/databases/$(database)/documents/shops/$(s))
+        && get(/databases/$(database)/documents/shops/$(s)).data.get('custom', false) == true);
+    }
+    // بيانات المحل المسموحة
+    function shopFields(d) {
+      return d.keys().hasOnly(['email', 'transfer', 'logo', 'c1', 'c2', 'c3', 'vac', 'vacFrom', 'vacTo', 'vacMsg', 'vacFromTs', 'vacToTs', 'name', 'handle', 'about', 'bio', 'emails', 'custom', 'prefix', 'hidden', 'created'])
+        && (!('emails' in d) || (d.emails is list && d.emails.size() <= 4))
+        && (!('name' in d) || (d.name is string && d.name.size() <= 40))
+        && (!('handle' in d) || (d.handle is string && d.handle.matches('^[A-Za-z0-9._]{0,30}$')))
+        && (!('about' in d) || (d.about is string && d.about.size() <= 100))
+        && (!('bio' in d) || (d.bio is list && d.bio.size() <= 4))
+        && (!('hidden' in d) || d.hidden is bool)
+        && (!('vac' in d) || d.vac is bool)
+        && (!('vacMsg' in d) || (d.vacMsg is string && d.vacMsg.size() <= 200))
+        && (!('vacFrom' in d) || (d.vacFrom is string && d.vacFrom.size() <= 10))
+        && (!('vacTo' in d) || (d.vacTo is string && d.vacTo.size() <= 10))
+        && (!('vacFromTs' in d) || d.vacFromTs == null || d.vacFromTs is timestamp)
+        && (!('vacToTs' in d) || d.vacToTs == null || d.vacToTs is timestamp)
+        && d.email is string && d.email.size() < 100
+        && d.transfer is string && d.transfer.size() < 20
+        && (!('logo' in d) || d.logo == null || (d.logo is string && d.logo.size() < 400000))
+        && (!('c1' in d) || d.c1.matches('^#[0-9a-fA-F]{6}$'))
+        && (!('c2' in d) || d.c2.matches('^#[0-9a-fA-F]{6}$'))
+        && (!('c3' in d) || d.c3.matches('^#[0-9a-fA-F]{6}$'));
+    }
     function validStatus(x) { return x in ['new', 'preparing', 'ready', 'done', 'cancelled']; }
     // وقت الجاهزية بالساعة، مثل 16:00، أو فاضي
     function validReady(d) { return !('ready' in d) || (d.ready is string && d.ready.matches('^(([01][0-9]|2[0-3]):[0-5][0-9])?$')); }
@@ -52,10 +86,20 @@ service cloud.firestore {
         && (!('img' in d) || d.img == null || (d.img is string && d.img.size() < 400000));
     }
 
+    // المسؤولين الإضافيين: المسؤولة الأساسية بس تضيف وتحذف
+    match /admins/{email} {
+      allow get: if isAdmin() || (signedIn() && request.auth.token.email == email);
+      allow list: if isAdmin();
+      allow create: if isOwner() && email.matches('^[^@ /A-Z]+@[^@ /A-Z]+[.][^@ /A-Z]+$')
+        && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+      allow delete: if isOwner();
+    }
+
     // ربط إيميل البائع بمحله: المسؤولة بس تضيف وتحذف
     match /roles/{email} {
       allow read: if isAdmin() || (signedIn() && request.auth.token.email == email);
-      allow create, update: if isAdmin() && request.resource.data.shop in ['cookiezu', 'rudsfork'];
+      allow create, update: if isAdmin() && request.resource.data.keys().hasOnly(['shop'])
+        && request.resource.data.shop is string && request.resource.data.shop != 'collab' && validShop(request.resource.data.shop);
       allow delete: if isAdmin();
     }
 
@@ -79,28 +123,20 @@ service cloud.firestore {
       allow update: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
     }
 
-    // بيانات المحل (الاسم والكلام تحته، إيميل الطلبات، رقم التحويل، الشعار، الألوان، وضع الإجازة): الكل يقرأ، البائع يعدل محله
+    // بيانات المحل (الاسم والكلام تحته، إيميلات الطلبات، رقم التحويل، الشعار، الألوان، وضع الإجازة): الكل يقرأ، البائع يعدل محله
     match /shops/{shop} {
       allow read: if true;
-      allow write: if validShop(shop) && canManage(shop)
-        && request.resource.data.keys().hasOnly(['email', 'transfer', 'logo', 'c1', 'c2', 'c3', 'vac', 'vacFrom', 'vacTo', 'vacMsg', 'vacFromTs', 'vacToTs', 'name', 'handle', 'about', 'bio', 'emails'])
-        && (!('emails' in request.resource.data) || (request.resource.data.emails is list && request.resource.data.emails.size() <= 4))
-        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 40))
-        && (!('handle' in request.resource.data) || (request.resource.data.handle is string && request.resource.data.handle.matches('^[A-Za-z0-9._]{0,30}$')))
-        && (!('about' in request.resource.data) || (request.resource.data.about is string && request.resource.data.about.size() <= 100))
-        && (!('bio' in request.resource.data) || (request.resource.data.bio is list && request.resource.data.bio.size() <= 4))
-        && (!('vac' in request.resource.data) || request.resource.data.vac is bool)
-        && (!('vacMsg' in request.resource.data) || (request.resource.data.vacMsg is string && request.resource.data.vacMsg.size() <= 200))
-        && (!('vacFrom' in request.resource.data) || (request.resource.data.vacFrom is string && request.resource.data.vacFrom.size() <= 10))
-        && (!('vacTo' in request.resource.data) || (request.resource.data.vacTo is string && request.resource.data.vacTo.size() <= 10))
-        && (!('vacFromTs' in request.resource.data) || request.resource.data.vacFromTs == null || request.resource.data.vacFromTs is timestamp)
-        && (!('vacToTs' in request.resource.data) || request.resource.data.vacToTs == null || request.resource.data.vacToTs is timestamp)
-        && request.resource.data.email is string && request.resource.data.email.size() < 100
-        && request.resource.data.transfer is string && request.resource.data.transfer.size() < 20
-        && (!('logo' in request.resource.data) || request.resource.data.logo == null || (request.resource.data.logo is string && request.resource.data.logo.size() < 400000))
-        && (!('c1' in request.resource.data) || request.resource.data.c1.matches('^#[0-9a-fA-F]{6}$'))
-        && (!('c2' in request.resource.data) || request.resource.data.c2.matches('^#[0-9a-fA-F]{6}$'))
-        && (!('c3' in request.resource.data) || request.resource.data.c3.matches('^#[0-9a-fA-F]{6}$'));
+      // المسؤولة تضيف متجر جديد: رابطه حروف إنجليزية صغيرة وأرقام، وحروف أرقام طلباته ثابتة
+      allow create: if shopFields(request.resource.data) && (
+        (builtinShop(shop) && canManage(shop) && !('custom' in request.resource.data) && !('prefix' in request.resource.data) && !('hidden' in request.resource.data))
+        || (isAdmin() && !builtinShop(shop) && shop.matches('^[a-z0-9]{3,20}$')
+            && request.resource.data.custom == true
+            && request.resource.data.prefix is string && request.resource.data.prefix.matches('^[A-Z]{1,3}$')
+            && request.resource.data.created == request.time));
+      // البائعة تعدل محلها، والإخفاء للمسؤولة بس، ونوع المتجر وحروف طلباته ما تتغير
+      allow update: if shopFields(request.resource.data) && validShop(shop) && canManage(shop)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['custom', 'prefix', 'created'])
+        && (isAdmin() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['hidden']));
     }
 
     // أكواد الخصم: coupons/{المحل}_{الكود}. المشتري يقرأ كود واحد بس لما يكتبه، وما يقدر يعرض كل الأكواد
@@ -133,7 +169,7 @@ service cloud.firestore {
       allow delete: if canManage(resource.data.shop);
     }
 
-    // الطلبات: أي زبون ينشئ طلب، والبائع يشوف طلبات محله وطلبات التعاون
+    // الطلبات: أي زبون ينشئ طلب، والبائع يشوف طلبات محله، وبائعين المحلين الأصليين يشوفون طلبات التعاون
     match /orders/{id} {
       allow create: if
         request.resource.data.keys().hasOnly(['no','shop','name','email','phone','pay','items','pids','total','status','receipt','createdAt','uid','coupon','discount','subtotal'])
@@ -155,10 +191,10 @@ service cloud.firestore {
         && request.resource.data.status == 'new'
         && request.resource.data.createdAt == request.time
         && request.resource.data.receipt is string && request.resource.data.receipt.size() < 900000;
-      allow read: if canManage(resource.data.shop) || (resource.data.shop == 'collab' && isSeller())
+      allow read: if canManage(resource.data.shop) || collabSeller(resource.data.shop)
         || (signedIn() && 'uid' in resource.data && resource.data.uid == request.auth.uid);
       // البائع يغيّر حالة الطلب ووقت الجاهزية بس
-      allow update: if (canManage(resource.data.shop) || (resource.data.shop == 'collab' && isSeller()))
+      allow update: if (canManage(resource.data.shop) || collabSeller(resource.data.shop))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'ready'])
         && validStatus(request.resource.data.status)
         && validReady(request.resource.data);
@@ -178,9 +214,9 @@ service cloud.firestore {
         && request.resource.data.at == request.time
         && (!('items' in request.resource.data) || (request.resource.data.items is list && request.resource.data.items.size() <= 40))
         && (request.resource.data.status == 'new'
-            || ((canManage(request.resource.data.shop) || (request.resource.data.shop == 'collab' && isSeller())) && validStatus(request.resource.data.status)));
+            || ((canManage(request.resource.data.shop) || collabSeller(request.resource.data.shop)) && validStatus(request.resource.data.status)));
       // البائع يغيّر الحالة ووقت الجاهزية بس
-      allow update: if (canManage(resource.data.shop) || (resource.data.shop == 'collab' && isSeller()))
+      allow update: if (canManage(resource.data.shop) || collabSeller(resource.data.shop))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'at', 'ready'])
         && validStatus(request.resource.data.status)
         && validReady(request.resource.data);

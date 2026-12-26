@@ -49,8 +49,20 @@ export async function notify(title, body, url, tag) {
 }
 
 // اسم المحل والكلام تحت الاسم: البائعة تعدلها من لوحتها (shops/{id})، وإذا فاضية نستخدم الأصلي
+export const BUILTIN = ['cookiezu', 'rudsfork', 'collab'];
+export const PREFIX = { cookiezu: 'C', rudsfork: 'R', collab: 'T' };
 export function applyShopInfo(info) {
+  // المتاجر اللي تضيفها المسؤولة من اللوحة (shops/{id} فيها custom: true)
+  const added = Object.entries(info).filter(([id, i]) => i && i.custom === true && /^[a-z0-9]{3,20}$/.test(id) && !BUILTIN.includes(id))
+    .sort((a, b) => (a[1].created?.seconds || 0) - (b[1].created?.seconds || 0));
+  for (let k = shops.length - 1; k >= 0; k--) if (shops[k].custom && !added.some(([id]) => id === shops[k].id)) shops.splice(k, 1);
+  added.forEach(([id, i]) => {
+    if (shops.some(s => s.id === id)) return;
+    const at = shops.findIndex(s => s.collab);
+    shops.splice(at < 0 ? shops.length : at, 0, { id, name: id, handle: '', url: '', bio: [], about: '', theme: { c1: '#f7efe3', c2: '#4a2c21', c3: '#fbf7f2' }, color: '#4a2c21', products: [], custom: true });
+  });
   shops.forEach(s => {
+    if (s.custom) { const i = info[s.id] || {}; s.hidden = i.hidden === true; s.prefix = /^[A-Z]{1,3}$/.test(i.prefix || '') ? i.prefix : 'X'; }
     s._d ||= { name: s.name, handle: s.handle, url: s.url, about: s.about, bio: s.bio };
     const i = info[s.id] || {}, d = s._d, str = (v, n) => typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : '';
     s.name = str(i.name, 40) || d.name;

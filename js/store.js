@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify, applyShopInfo } from './menu.js?v=41';
-import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=41';
+import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify, applyShopInfo, PREFIX } from './menu.js?v=43';
+import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=43';
 
 
 const SITE = 'لقمة هنية';
@@ -38,13 +38,22 @@ async function initFirebase() {
   });
   fs.onSnapshot(fs.doc(db, 'settings', 'collab'), d => { collabOn = d.exists() && d.data().on === true; render(); });
   fs.onSnapshot(fs.collection(db, 'shops'), snap => {
-    snap.forEach(d => shopInfo[d.id] = d.data()); applyShopInfo(shopInfo); paintNames(); applyTheme(); render();
-  });
+    shopInfo = {}; snap.forEach(d => shopInfo[d.id] = d.data()); applyShopInfo(shopInfo); shopsLoaded = true; resolveShop(); paintNames(); applyTheme(); render();
+  }, () => { shopsLoaded = true; resolveShop(); render(); });
 }
 
 // أسماء المحلات في الشريط فوق وعنوان الصفحة
 function paintNames() {
-  shops.forEach(s => { const a = document.querySelector(`nav a[href="?shop=${s.id}"]`); if (a) a.textContent = s.name; });
+  const nav = document.querySelector('nav .wrap'), list = shops.filter(s => !s.collab && !s.hidden);
+  nav.querySelectorAll('a[href^="?shop="]').forEach(a => { if (!list.some(s => '?shop=' + s.id === a.getAttribute('href'))) a.remove(); });
+  let after = nav.querySelector('a.brand');
+  list.forEach(s => {
+    let a = nav.querySelector(`a[href="?shop=${s.id}"]`);
+    if (!a) { a = document.createElement('a'); a.href = '?shop=' + s.id; a.dir = 'auto'; after.after(a); }
+    a.textContent = s.name; a.toggleAttribute('aria-current', s.id === only); if (s.id === only) a.setAttribute('aria-current', 'page');
+    after = a;
+  });
+  const f = document.querySelector('footer p'); if (f) f.textContent = SITE + ' · ' + list.map(s => s.name).join(' و ');
   if (only) document.title = shops.find(s => s.id === only).name + ' · ' + SITE;
 }
 
@@ -99,8 +108,16 @@ const card = (s, p) => {
 };
 
 // صفحة محل واحد بهويته: ?shop=cookiezu أو ?shop=rudsfork
-const only = (() => { const q = new URLSearchParams(location.search).get('shop'); return shops.some(s => s.id === q && !s.collab) ? q : null; })();
-if (only) { const s0 = shops.find(s => s.id === only); document.documentElement.dataset.shop = only; document.title = s0.name + ' · ' + SITE; }
+// المتاجر الجديدة تجي من قاعدة البيانات، فننتظرها قبل ما نعرض صفحتها
+const askedShop = new URLSearchParams(location.search).get('shop');
+let only = null, shopsLoaded = false;
+function resolveShop() {
+  const s0 = shops.find(s => s.id === askedShop && !s.collab && !s.hidden);
+  only = s0 ? askedShop : null;
+  if (only) { document.documentElement.dataset.shop = only; document.title = s0.name + ' · ' + SITE; }
+  else delete document.documentElement.dataset.shop;
+}
+resolveShop();
 document.querySelectorAll('nav a[href^="?shop="]').forEach(a => { if (a.getAttribute('href') === '?shop=' + only) a.setAttribute('aria-current', 'page'); });
 // ألوان المحل وشعاره: من لوحة البائع، وإذا ما حددها نستخدم الافتراضي
 const isHex = c => /^#[0-9a-fA-F]{6}$/.test(c || '');
@@ -115,8 +132,9 @@ const shopHero = s => `<header class="band shophero"><div class="wrap">${logoOf(
 function render() { renderInner(); paintStars(); loadStars(); }
 function renderInner() {
   const cl = document.getElementById('collabLink'); if (cl) cl.hidden = !(collabOn && productsOf(shops.find(s => s.collab)).length);
+  if (!only && askedShop && !shopsLoaded && firebaseReady) { document.getElementById('shops').innerHTML = '<section class="band"><div class="wrap"><p>لحظة، نجيب صفحة المتجر...</p></div></section>'; count(); return; }
   if (only) { const s = shops.find(x => x.id === only); document.getElementById('shops').innerHTML = shopHero(s) + `<section class="band shop" id="${s.id}"><div class="wrap"><div class="grid">${productsOf(s).map(p => card(s, p)).join('')}</div></div></section>`; count(); return; }
-  document.getElementById('shops').innerHTML = shops.filter(s => !s.collab || (collabOn && productsOf(s).length)).map(s => `
+  document.getElementById('shops').innerHTML = shops.filter(s => !s.hidden && (!s.collab || (collabOn && productsOf(s).length))).map(s => `
   <section class="band shop" id="${s.id}"><div class="wrap">
     <div class="shophead"><div>${logoOf(s) ? `<img class="logo" src="${esc(logoOf(s))}" alt="شعار ${esc(s.name)}">` : ''}<h2><bdi>${esc(s.name)}</bdi></h2>${s.handle ? `<div class="handle">@${esc(s.handle)}</div>` : ''}${s.about ? `<p class="about">${esc(s.about)}</p>` : ''}${vacNote(s.id)}</div>
     ${s.collab ? '' : `<a class="ig" href="?shop=${s.id}">صفحة المحل</a>`}${s.url ? `<a class="ig" href="${s.url}" target="_blank" rel="noopener">حساب المحل في انستجرام</a>` : ''}</div>
@@ -365,10 +383,10 @@ async function submitOrder(sid, f) {
           ups.push([kRef, { used: (k.used || 0) + 1 }]);
         }
         ups.forEach(([r, v]) => t.update(r, v));
-        // رقم طلب تسلسلي لكل محل: C-0001، R-0001، T-0001 للتعاون
+        // رقم طلب تسلسلي لكل محل: C-0001، R-0001، T-0001 للتعاون، والمتاجر الجديدة بالحروف اللي اختارتها المسؤولة
         const n = (cSnap.exists() ? cSnap.data().n : 0) + 1;
         t.set(cRef, { n });
-        order.no = ({ cookiezu: 'C', rudsfork: 'R', collab: 'T' }[sid] || 'X') + '-' + String(n).padStart(4, '0');
+        order.no = (PREFIX[sid] || shops.find(x => x.id === sid)?.prefix || 'X') + '-' + String(n).padStart(4, '0');
         oRef = fs.doc(fs.collection(db, 'orders'));
         t.set(oRef, { ...order, createdAt: fs.serverTimestamp() });
       });

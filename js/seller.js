@@ -1,9 +1,9 @@
-import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify } from './menu.js?v=41';
-import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=41';
+import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify, applyShopInfo, BUILTIN, PREFIX } from './menu.js?v=43';
+import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=43';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = id => document.getElementById(id);
-let auth, db, A, F, me = null, isAdmin = false, myShop = null, cur = null, unsub = [];
+let auth, db, A, F, me = null, isAdmin = false, isOwner = false, myShop = null, cur = null, unsub = [];
 
 if (!firebaseReady) { $('notReady').hidden = false; }
 else init().catch(e => { console.error(e); $('notReady').hidden = false; });
@@ -49,8 +49,13 @@ async function onUser(u) {
   me = u; $('out').hidden = !u; $('who').textContent = u ? u.email : '';
   ['login', 'noRole', 'dash'].forEach(id => $(id).hidden = true);
   if (!u) { $('login').hidden = false; return; }
-  isAdmin = ADMIN_EMAILS.map(x => x.toLowerCase()).includes((u.email || '').toLowerCase());
+  // المسؤولة الأساسية ثابتة في القواعد، والمسؤولين الإضافيين تضيفهم هي من اللوحة (admins/{إيميل})
+  const em = (u.email || '').toLowerCase();
+  isOwner = ADMIN_EMAILS.map(x => x.toLowerCase()).includes(em);
+  isAdmin = isOwner;
+  if (!isAdmin && u.emailVerified) { try { isAdmin = (await F.getDoc(F.doc(db, 'admins', em))).exists(); } catch (e) {} }
   myShop = null;
+  try { const sn = await F.getDocs(F.collection(db, 'shops')); const info = {}; sn.forEach(d => info[d.id] = d.data()); applyShopInfo(info); } catch (e) {}
   if (!isAdmin) {
     try { const r = await F.getDoc(F.doc(db, 'roles', u.email)); myShop = r.exists() ? r.data().shop : null; } catch (e) {}
     if (!myShop) { $('noRole').hidden = false; return; }
@@ -58,10 +63,16 @@ async function onUser(u) {
   $('dash').hidden = false;
   $('adminBox').hidden = !isAdmin;
   const allowed = isAdmin ? shops : shops.filter(s => s.id === myShop && !s.collab);
-  $('shopTabs').innerHTML = allowed.map(s => `<button type="button" class="alt" data-shop="${s.id}">${esc(s.name)}</button>`).join('');
+  if (!allowed.length) { $('dash').hidden = true; $('noRole').hidden = false; return; }
+  drawTabs(allowed);
   $('shopTabs').onclick = e => { const b = e.target.closest('button'); if (b) openShop(b.dataset.shop); };
   if (isAdmin) setupAdmin();
   openShop(allowed[0].id);
+}
+
+function drawTabs(list) {
+  $('shopTabs').innerHTML = list.map(s => `<button type="button" class="alt" data-shop="${s.id}">${esc(s.name)}${s.hidden ? ' (مخفي)' : ''}</button>`).join('');
+  document.querySelectorAll('#shopTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.shop === cur));
 }
 
 let shopUnsub = [];
@@ -450,7 +461,8 @@ function openShop(sid) {
     drawOrders();
   }, e => { console.error(e); if (shopId === sid) $('orders').innerHTML = '<p>ما قدرنا نجيب الطلبات.</p>'; }));
   watch(sid);
-  if (sid !== 'collab') watch('collab');
+  // طلبات التعاون للمحلين الأصليين بس
+  if (sid === 'cookiezu' || sid === 'rudsfork') watch('collab');
   // يغيّر الحالة و/أو وقت الجاهزية في الطلب وفي متابعة المشتري
   const setStatus = (b, o, patch) => {
     if (typeof patch === 'string') patch = { status: patch };
@@ -523,7 +535,59 @@ function openShop(sid) {
 }
 
 function setupAdmin() {
-  $('rs').innerHTML = shops.filter(s => !s.collab).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  const fillShops = () => { const v = $('rs').value; $('rs').innerHTML = shops.filter(s => !s.collab).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join(''); if (v) $('rs').value = v; };
+  fillShops();
+  // المتاجر: تتحدث في اللوحة أول ما تنضاف أو تتغير
+  unsub.push(F.onSnapshot(F.collection(db, 'shops'), snap => {
+    const info = {}; snap.forEach(d => info[d.id] = d.data()); applyShopInfo(info);
+    drawTabs(shops); fillShops();
+    const mine = shops.filter(s => s.custom);
+    $('shopList').innerHTML = mine.length ? mine.map(s => `<div class="row" style="border-top:1px solid var(--line);padding:8px 0;gap:8px;flex-wrap:wrap"><span style="flex:1 1 160px"><b><bdi>${esc(s.name)}</bdi></b> · <span dir="ltr">${esc(s.prefix)}-0001</span><br><a href="./?shop=${s.id}" target="_blank" rel="noopener" dir="ltr">?shop=${esc(s.id)}</a></span><label class="sw"><input type="checkbox" data-hide="${s.id}" ${s.hidden ? 'checked' : ''}>مخفي من الموقع</label></div>`).join('') : '<p>ما في متاجر مضافة للحين.</p>';
+  }));
+  $('shopList').onchange = async e => {
+    const c = e.target.closest('input[data-hide]'); if (!c) return;
+    try { await F.updateDoc(F.doc(db, 'shops', c.dataset.hide), { hidden: c.checked }); $('nmsg').textContent = 'انحفظ ✓'; }
+    catch (er) { c.checked = !c.checked; $('nmsg').textContent = 'ما انحفظ. تأكدي إن القواعد الجديدة منشورة.'; }
+  };
+  $('nf').onsubmit = async e => {
+    e.preventDefault();
+    const name = $('nName').value.trim().slice(0, 40), id = $('nId').value.trim().toLowerCase(), prefix = $('nPre').value.trim().toUpperCase();
+    const transfer = $('nTr').value.trim(), handle = $('nIg').value.trim().replace(/^@/, '');
+    if (!name) return $('nmsg').textContent = 'اكتبي اسم المتجر.';
+    if (!/^[a-z0-9]{3,20}$/.test(id)) return $('nmsg').textContent = 'رابط المتجر: من 3 إلى 20 حرف إنجليزي صغير أو رقم، بدون مسافات.';
+    if (BUILTIN.includes(id) || shops.some(s => s.id === id)) return $('nmsg').textContent = 'هذا الرابط مستخدم، اختاري غيره.';
+    if (!/^[A-Z]{1,3}$/.test(prefix)) return $('nmsg').textContent = 'حروف أرقام الطلبات: من حرف إلى 3 حروف إنجليزية.';
+    if (Object.values(PREFIX).includes(prefix) || shops.some(s => s.prefix === prefix)) return $('nmsg').textContent = 'هذي الحروف لمتجر ثاني، اختاري غيرها.';
+    if (!/^[0-9]{1,19}$/.test(transfer)) return $('nmsg').textContent = 'اكتبي رقم التحويل أرقام بس.';
+    if (handle && !/^[A-Za-z0-9._]{1,30}$/.test(handle)) return $('nmsg').textContent = 'حساب انستجرام فيه حروف إنجليزية وأرقام ونقطة و _ بس.';
+    $('nmsg').textContent = 'جاري الإضافة...';
+    try {
+      await F.setDoc(F.doc(db, 'shops', id), { custom: true, name, prefix, transfer, email: '', handle, created: F.serverTimestamp() });
+      $('nmsg').textContent = `انضاف ✓ صفحته: afouq.github.io/luqma/?shop=${id} . أضيفي إيميل البائعة تحت تحت «البائعين»، وأطباقه من تبويبه فوق.`;
+      $('nf').reset();
+    } catch (er) { console.error(er); $('nmsg').textContent = 'ما انضاف. تأكدي إن القواعد الجديدة منشورة.'; }
+  };
+
+  // المسؤولين: المسؤولة الأساسية بس تضيف وتحذف
+  $('admWrap').hidden = false;
+  $('admForm').hidden = !isOwner;
+  unsub.push(F.onSnapshot(F.collection(db, 'admins'), snap => {
+    const rows = [ADMIN_EMAILS[0]]; snap.forEach(d => { if (!rows.includes(d.id)) rows.push(d.id); });
+    $('admList').innerHTML = rows.map((e, k) => `<div class="row" style="border-top:1px solid var(--line);padding:8px 0"><span style="flex:1" dir="ltr">${esc(e)}</span>${k === 0 ? '<span>المسؤولة الأساسية</span>' : isOwner ? `<button type="button" class="alt" data-adel="${esc(e)}">احذف</button>` : ''}</div>`).join('');
+  }, () => {}));
+  $('admForm').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('admEmail').value.trim().toLowerCase();
+    if (!validEmail(email)) return $('amsg').textContent = 'اكتبي إيميل صحيح.';
+    if (ADMIN_EMAILS.map(x => x.toLowerCase()).includes(email)) return $('amsg').textContent = 'هذا إيميلش، وهو مسؤول من الأساس.';
+    try { await F.setDoc(F.doc(db, 'admins', email), { at: F.serverTimestamp() }); $('amsg').textContent = 'انضاف ✓ يدخل بحساب Google بنفس الإيميل.'; $('admEmail').value = ''; }
+    catch (er) { console.error(er); $('amsg').textContent = 'ما انضاف. تأكدي إن القواعد الجديدة منشورة.'; }
+  };
+  $('admList').onclick = async e => {
+    const b = e.target.closest('button[data-adel]'); if (!b) return;
+    if (!confirm('تشيلين ' + b.dataset.adel + ' من المسؤولين؟')) return;
+    try { await F.deleteDoc(F.doc(db, 'admins', b.dataset.adel)); } catch (er) { $('amsg').textContent = 'ما انحذف.'; }
+  };
   unsub.push(F.onSnapshot(F.collection(db, 'roles'), snap => {
     const rows = []; snap.forEach(d => rows.push([d.id, d.data().shop]));
     $('roles').innerHTML = rows.length ? rows.map(([e, s]) => `<div class="row" style="border-top:1px solid var(--line);padding:8px 0"><span style="flex:1" dir="ltr">${esc(e)}</span><span>${esc(shops.find(x => x.id === s)?.name || s)}</span><button type="button" class="alt" data-del="${esc(e)}">احذف</button></div>`).join('') : '<p>ما في بائعين للحين.</p>';

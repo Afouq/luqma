@@ -158,6 +158,34 @@ button.del:hover,button.del:focus-visible{background:#a3261f;color:#fff}
     <section id="orders"><p>ما في طلبات للحين.</p></section>
 
     <div id="adminBox" hidden>
+      <h2>المتاجر</h2>
+      <section>
+        <p>أضيفي متجر جديد، ويطلع له تبويب فوق تضيفين منه أطباقه وبياناته، وصفحة خاصة في الموقع.</p>
+        <form id="nf">
+          <label for="nName">اسم المتجر</label><input type="text" id="nName" maxlength="40" required>
+          <label for="nId">رابط المتجر (حروف إنجليزية صغيرة وأرقام، مثل sweetbox)</label><input type="text" id="nId" maxlength="20" dir="ltr" autocomplete="off" required>
+          <label for="nPre">حروف أرقام الطلبات (مثل S يعني S-0001)</label><input type="text" id="nPre" maxlength="3" dir="ltr" autocomplete="off" style="text-transform:uppercase" required>
+          <label for="nTr">رقم التحويل اللي يشوفه الزبون</label><input type="text" id="nTr" maxlength="19" inputmode="numeric" dir="ltr" required>
+          <label for="nIg">حساب انستجرام (اختياري، بدون @)</label><input type="text" id="nIg" maxlength="30" dir="ltr">
+          <div class="row" style="margin-top:12px"><button type="submit">أضف متجر</button></div>
+        </form>
+        <p class="msg" id="nmsg"></p>
+        <div id="shopList"></div>
+      </section>
+
+      <div id="admWrap" hidden>
+      <h2>المسؤولين</h2>
+      <section>
+        <p>المسؤول يتحكم في الموقع كله: كل المتاجر والبائعين والتعاون. يدخل بحساب Google بنفس الإيميل.</p>
+        <form id="admForm" class="row" hidden>
+          <input type="email" id="admEmail" placeholder="إيميل المسؤول" required style="flex:2 1 220px" dir="ltr">
+          <button type="submit">أضف مسؤول</button>
+        </form>
+        <p class="msg" id="amsg"></p>
+        <div id="admList"></div>
+      </section>
+      </div>
+
       <h2>البائعين</h2>
       <section>
         <p>أضيفي إيميل البائع اللي يدخل فيه، واختاري محله.</p>
@@ -173,6 +201,6 @@ button.del:hover,button.del:focus-visible{background:#a3261f;color:#fff}
   </div>
 </main>
 <dialog id="big"><img id="bigImg" alt="إيصال الدفع"><div class="row" style="padding:10px"><button type="button" id="bigClose">إغلاق</button></div></dialog>
-<script type="module" src="js/seller.js?v=42"></script>
+<script type="module" src="js/seller.js?v=43"></script>
 </body>
 </html>
