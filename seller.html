@@ -64,6 +64,9 @@ button.del:hover,button.del:focus-visible{background:#a3261f;color:#fff}
 .cp{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .cp button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .stale{color:#a3261f;font-weight:700}
+.kc{border-top:1px solid var(--line);padding:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.kc b{font-size:18px}
+.kc .off{color:var(--soft);text-decoration:line-through}
 </style>
 </head>
 <body>
@@ -119,6 +122,21 @@ button.del:hover,button.del:focus-visible{background:#a3261f;color:#fff}
     </section>
     </div>
 
+    <h2>أكواد الخصم</h2>
+    <section>
+      <form id="kf">
+        <label for="kCode">الكود (حروف إنجليزية وأرقام، مثل EID10)</label><input type="text" id="kCode" dir="ltr" maxlength="20" autocomplete="off" style="text-transform:uppercase">
+        <label for="kType">نوع الخصم</label><select id="kType"><option value="pct">نسبة من المجموع (%)</option><option value="amt">مبلغ ثابت (ر.ع)</option></select>
+        <label for="kVal">قيمة الخصم</label><input type="number" id="kVal" min="0" step="0.001" inputmode="decimal">
+        <label for="kExp">ينتهي بعد يوم (اختياري)</label><input type="date" id="kExp">
+        <label for="kMax">كم مرة يستخدم (اختياري)</label><input type="number" id="kMax" min="1" step="1" inputmode="numeric">
+        <label for="kMin">أقل مبلغ للطلب (اختياري)</label><input type="number" id="kMin" min="0" step="0.001" inputmode="decimal">
+        <p class="msg" id="kmsg"></p>
+        <button type="submit">أضف الكود</button>
+      </form>
+      <div id="kList" style="margin-top:12px"></div>
+    </section>
+
     <h2>المنيو والتوفر</h2>
     <section id="prods"></section>
 
@@ -148,6 +166,6 @@ button.del:hover,button.del:focus-visible{background:#a3261f;color:#fff}
   </div>
 </main>
 <dialog id="big"><img id="bigImg" alt="إيصال الدفع"><div class="row" style="padding:10px"><button type="button" id="bigClose">إغلاق</button></div></dialog>
-<script type="module" src="js/seller.js?v=36"></script>
+<script type="module" src="js/seller.js?v=38"></script>
 </body>
 </html>

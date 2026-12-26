@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify } from './menu.js?v=36';
-import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=36';
+import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify } from './menu.js?v=38';
+import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=38';
 
 
 const SITE = 'لقمة هنية';
@@ -177,6 +177,41 @@ async function drawMine() {
 }
 
 // ---------- إتمام الطلب ----------
+// أكواد الخصم: coupons/{المحل}_{الكود}
+let coupon = null; // الكود المطبّق في صفحة الطلب
+const r3 = n => Math.round(n * 1000) / 1000;
+const cleanCode = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+const discountOf = (sub, c) => !c ? 0 : r3(Math.min(sub, c.type === 'pct' ? sub * c.value / 100 : c.value));
+// يرجع رسالة الخطأ، أو فاضي لو الكود صالح
+function couponProblem(c, sid, sub) {
+  if (!c || c.shop !== sid || c.active === false) return 'هذا الكود ليس صالح لهذا المحل.';
+  if (c.expTs && c.expTs.toMillis() <= Date.now()) return 'هذا الكود انتهى.';
+  if (c.maxUses && (c.used || 0) >= c.maxUses) return 'هذا الكود خلص عدد مرات استخدامه.';
+  if (c.minTotal && sub < c.minTotal) return `هذا الكود يشتغل لما يكون الطلب ${omr(c.minTotal)} أو أكثر.`;
+  return '';
+}
+function paintCoupon(sid) {
+  const l = cart.filter(x => x.sid === sid), sub = r3(total(l)), d = discountOf(sub, coupon), amt = document.getElementById('payAmt');
+  if (amt) amt.textContent = omr(r3(sub - d));
+  const box = document.getElementById('cpLine');
+  if (box) box.innerHTML = coupon ? `الكود <b dir="ltr">${esc(coupon.code)}</b>: خصم ${omr(d)} · المجموع بعد الخصم <b>${omr(r3(sub - d))}</b> <button type="button" class="alt" data-uncoupon="${sid}" style="min-height:32px;padding:0 10px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);font:700 13px Tajawal,sans-serif;cursor:pointer">شيل الكود</button>` : '';
+}
+async function applyCoupon(sid) {
+  const msg = document.getElementById('cpMsg'), code = cleanCode(document.getElementById('cCode').value);
+  document.getElementById('cCode').value = code;
+  if (code.length < 3) return msg.textContent = 'اكتب الكود صح.';
+  if (!db) return msg.textContent = 'لحظة، الموقع للحين يتحمّل. جرب بعد ثواني.';
+  msg.textContent = 'جاري التأكد...';
+  try {
+    const d = await fs.getDoc(fs.doc(db, 'coupons', sid + '_' + code));
+    const c = d.exists() ? d.data() : null, sub = r3(total(cart.filter(x => x.sid === sid)));
+    const p = c ? couponProblem(c, sid, sub) : 'هذا الكود غير موجود.';
+    if (p) { coupon = null; msg.textContent = p; }
+    else { coupon = { ...c, code }; msg.textContent = '✓ انطبق الكود'; }
+  } catch (e) { console.warn(e); coupon = null; msg.textContent = e.code === 'permission-denied' ? 'أكواد الخصم للحين ما اشتغلت في الموقع.' : 'ما قدرنا نتأكد من الكود، حاول مرة ثانية.'; }
+  paintCoupon(sid);
+}
+
 // رقم الهاتف: أرقام بس، 8 بالضبط بعد +968، ويقول كم باقي
 function phoneOnly(inp) {
   let hint = inp.parentElement.nextElementSibling;
@@ -192,6 +227,7 @@ function drawCheckout(sid) {
   const s = shops.find(x => x.id === sid), l = cart.filter(x => x.sid === sid);
   if (vacOf(sid)) { document.getElementById('ct').textContent = 'إتمام الطلب'; document.getElementById('cartBody').innerHTML = vacNote(sid) + '<p>تقدر تطلب من هذا المحل لما يرجع من الإجازة.</p><div class="acts"><button type="button" data-back="1">رجوع للسلة</button></div>'; return; }
   const num = conf(sid).transfer || 'يضاف قريبًا';
+  coupon = null;
   document.getElementById('ct').textContent = 'إتمام الطلب';
   document.getElementById('cartBody').innerHTML = `
   <form id="co" novalidate data-sid="${sid}">
@@ -221,7 +257,10 @@ function drawCheckout(sid) {
       <label><input type="radio" name="pay" value="transfer" checked><span>تحويل على رقم المحل وأرفع صورة الإيصال هنا</span></label>
       <label><input type="radio" name="pay" value="instagram"><span>تحويل وأرسل الإيصال للمحل في انستقرام</span></label>
     </div>
-    <div class="box">حوّل <b>${omr(total(l))}</b> على رقم المحل: <b class="num">${esc(num)}</b></div>
+    <label class="f" for="cCode">كود الخصم (اختياري)</label>
+    <div class="row" style="display:flex;gap:8px"><input type="text" id="cCode" dir="ltr" maxlength="20" autocomplete="off" style="flex:1;text-transform:uppercase"><button type="button" data-coupon="${sid}">طبّق</button></div>
+    <p class="err" id="cpMsg" style="margin:4px 0"></p><div id="cpLine"></div>
+    <div class="box">حوّل <b id="payAmt">${omr(total(l))}</b> على رقم المحل: <b class="num">${esc(num)}</b></div>
     <div id="rWrap">
       <label class="f" for="cReceipt">صورة إيصال الدفع</label>
       <input type="file" id="cReceipt" accept="image/*" required>
@@ -298,18 +337,31 @@ async function submitOrder(sid, f) {
         l.forEach(x => need[x.pid] = (need[x.pid] || 0) + x.q);
         const refs = Object.keys(need).map(id => [id, fs.doc(db, 'dishes', id)]);
         const nm = id => (l.find(x => x.pid === id) || {}).name || '';
+        // كل القراءات أول، بعدين الكتابة
         const snaps = [];
         for (const [id, r] of refs) snaps.push([id, r, await t.get(r)]);
+        const cRef = fs.doc(db, 'counters', sid), cSnap = await t.get(cRef);
+        const kRef = coupon ? fs.doc(db, 'coupons', sid + '_' + coupon.code) : null, kSnap = kRef ? await t.get(kRef) : null;
+        const ups = [];
         for (const [id, r, sn] of snaps) {
           const d = sn.exists() ? sn.data() : null;
           if (d && (d.available === false || d.soldOut)) throw new Error('غير متوفر: ' + nm(id));
           if (d && d.limit) {
             if ((d.qty ?? 0) < need[id]) throw new Error('الكمية ما تكفي: ' + nm(id));
-            t.update(r, { qty: d.qty - need[id] });
+            ups.push([r, { qty: d.qty - need[id] }]);
           }
         }
+        // كود الخصم: نتأكد منه مرة ثانية ونحسب استخدامه
+        delete order.coupon; delete order.discount; delete order.subtotal; order.total = r3(total(l));
+        if (kRef) {
+          const k = kSnap.exists() ? kSnap.data() : null, sub = r3(total(l)), p = k ? couponProblem(k, sid, sub) : 'كود الخصم غير موجود.';
+          if (p) throw new Error(p);
+          const disc = discountOf(sub, k);
+          Object.assign(order, { coupon: coupon.code, subtotal: sub, discount: disc, total: r3(sub - disc) });
+          ups.push([kRef, { used: (k.used || 0) + 1 }]);
+        }
+        ups.forEach(([r, v]) => t.update(r, v));
         // رقم طلب تسلسلي لكل محل: C-0001، R-0001، T-0001 للتعاون
-        const cRef = fs.doc(db, 'counters', sid), cSnap = await t.get(cRef);
         const n = (cSnap.exists() ? cSnap.data().n : 0) + 1;
         t.set(cRef, { n });
         order.no = ({ cookiezu: 'C', rudsfork: 'R', collab: 'T' }[sid] || 'X') + '-' + String(n).padStart(4, '0');
@@ -335,6 +387,7 @@ function invoiceText(o, when) {
   const s = shops.find(x => x.id === o.shop);
   return `فاتورة ${SITE}\nرقم الطلب: ${o.no}\nالتاريخ: ${when.toLocaleString('ar-OM')}\nالمحل: ${s.name}\nالاسم: ${o.name}\nالإيميل: ${o.email}\nالهاتف: ${o.phone}\n` +
     o.items.map(x => '- ' + line(x)).join('\n') +
+    (o.coupon ? `\nقبل الخصم: ${omr(o.subtotal)}\nكود الخصم ${o.coupon}: -${omr(o.discount)}` : '') +
     `\nالمجموع: ${omr(o.total)}\nالدفع: ${o.pay === 'transfer' ? 'تحويل، الإيصال مرفوع في الموقع' : 'تحويل، الإيصال يرسل في انستقرام'}`;
 }
 
@@ -376,6 +429,7 @@ async function saveInvoiceImage(o, when) {
       rows[rows.length - 1].gap = 14;
     });
     rows.push({ line: true, gap: 18 });
+    if (o.coupon) { add(`قبل الخصم: ${omr(o.subtotal)}`, `400 24px ${F}`, '#3b2219', 4); add(`كود الخصم ${o.coupon}: −${omr(o.discount)}`, `400 24px ${F}`, '#3b2219', 10); }
     add(`المجموع: ${omr(o.total)}`, `700 32px ${F}`, '#4a2c21', 10);
     add(o.pay === 'transfer' ? 'الدفع: تحويل، والإيصال وصل للمحل.' : 'الدفع: تحويل، والإيصال يرسل للمحل في انستقرام.', `400 24px ${F}`, '#3b2219', 10);
     const lh = r => r.line ? 2 : parseInt(r.font.match(/(\d+)px/)[1]) * 1.35;
@@ -414,7 +468,7 @@ function showInvoice(o, when) {
     <table><thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th></tr></thead><tbody>
     ${o.items.map(x => `<tr><td>${esc(x.name)}${x.vt ? ' (' + esc(x.vt) + ')' : ''}${x.opts.length ? '<br><small>' + esc(x.opts.join(' / ')) + '</small>' : ''}</td><td>${x.q}</td><td>${omr(x.p * x.q)}</td></tr>`).join('')}
     </tbody></table>
-    <p><b>المجموع: ${omr(o.total)}</b></p>
+    ${o.coupon ? `<p>قبل الخصم: ${omr(o.subtotal)}<br>كود الخصم <b dir="ltr">${esc(o.coupon)}</b>: −${omr(o.discount)}</p>` : ''}<p><b>المجموع: ${omr(o.total)}</b></p>
     <p>${o.pay === 'transfer' ? 'الدفع: تحويل، والإيصال وصل للمحل.' : 'الدفع: تحويل. ارسل صورة الإيصال وهذي الفاتورة للمحل في انستقرام.'}</p>
     <div class="acts noprint">
       <button type="button" id="invImg">نزّل الفاتورة كصورة</button>
@@ -462,6 +516,8 @@ document.addEventListener('click', e => {
   if (d.track) trackLookup();
   if (d.rate) rateDish(e.target.closest('[data-rate]'));
   if (d.watch) watchOrders(d.watch, t);
+  if (d.coupon) applyCoupon(d.coupon);
+  if (d.uncoupon) { coupon = null; document.getElementById('cpMsg').textContent = ''; document.getElementById('cCode').value = ''; paintCoupon(d.uncoupon); }
 });
 const dlg = document.getElementById('cart');
 document.getElementById('cartBtn').onclick = () => { drawCart(); dlg.showModal(); };

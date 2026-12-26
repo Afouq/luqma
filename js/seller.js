@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify } from './menu.js?v=36';
-import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=36';
+import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify } from './menu.js?v=38';
+import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=38';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = id => document.getElementById(id);
@@ -90,6 +90,41 @@ function openShop(sid) {
     $('vOn').checked = v.vac === true; $('vFrom').value = v.vacFrom || ''; $('vTo').value = v.vacTo || ''; $('vMsg').value = v.vacMsg || '';
   }));
   $('vacWrap').hidden = sid === 'collab';
+  // أكواد الخصم: coupons/{المحل}_{الكود}
+  const kCode = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+  const todayK = () => new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+  let coupons = [];
+  const drawCoupons = () => {
+    $('kList').innerHTML = coupons.length ? coupons.sort((a, b) => a.code.localeCompare(b.code)).map(c => {
+      const ended = (c.exp && c.exp < todayK()) || (c.maxUses && (c.used || 0) >= c.maxUses);
+      return `<div class="kc"><span><b dir="ltr" class="${c.active === false || ended ? 'off' : ''}">${esc(c.code)}</b> · ${c.type === 'pct' ? `${c.value}%` : omr(c.value)}<br><small>استخدم ${c.used || 0}${c.maxUses ? ` من ${c.maxUses}` : ' مرة'}${c.exp ? ` · ينتهي بعد ${esc(c.exp)}` : ''}${c.minTotal ? ` · للطلب ${omr(c.minTotal)} أو أكثر` : ''}${ended ? ' · انتهى' : c.active === false ? ' · موقوف' : ''}</small></span>
+        <span class="row" style="gap:6px"><button type="button" class="alt" data-ktoggle="${esc(c.code)}">${c.active === false ? 'شغّله' : 'أوقفه'}</button><button type="button" class="del" data-kdel="${esc(c.code)}">احذف</button></span></div>`;
+    }).join('') : '<p>ما في أكواد للحين.</p>';
+  };
+  shopUnsub.push(F.onSnapshot(F.query(F.collection(db, 'coupons'), F.where('shop', '==', sid)), snap => {
+    coupons = []; snap.forEach(d => coupons.push(d.data())); drawCoupons();
+  }, e => { console.error(e); $('kList').innerHTML = '<p>ما قدرنا نجيب الأكواد. تأكدي إن القواعد الجديدة منشورة.</p>'; }));
+  $('kf').onsubmit = async e => {
+    e.preventDefault();
+    const code = kCode($('kCode').value), type = $('kType').value, value = Number($('kVal').value), exp = $('kExp').value;
+    const maxUses = $('kMax').value ? Math.floor(Number($('kMax').value)) : 0, minTotal = $('kMin').value ? Number($('kMin').value) : 0;
+    $('kCode').value = code;
+    if (code.length < 3) return $('kmsg').textContent = 'الكود لازم 3 حروف أو أرقام على الأقل.';
+    if (!(value > 0) || (type === 'pct' && value > 100)) return $('kmsg').textContent = type === 'pct' ? 'النسبة لازم من 1 لين 100.' : 'اكتبي مبلغ الخصم.';
+    if (exp && exp < todayK()) return $('kmsg').textContent = 'تاريخ الانتهاء لازم يكون اليوم أو بعده.';
+    if (coupons.some(c => c.code === code)) return $('kmsg').textContent = 'هذا الكود موجود، احذفيه أول أو اختاري كود ثاني.';
+    try {
+      await F.setDoc(F.doc(db, 'coupons', sid + '_' + code), { shop: sid, code, type, value: Math.round(value * 1000) / 1000, exp: exp || '', expTs: exp ? F.Timestamp.fromDate(new Date(exp + 'T23:59:59+04:00')) : null, maxUses, minTotal: Math.round(minTotal * 1000) / 1000, used: 0, active: true });
+      $('kmsg').textContent = `انضاف الكود ${code} ✓`; $('kf').reset();
+    } catch (er) { console.error(er); $('kmsg').textContent = 'ما انحفظ. تأكدي إن قواعد قاعدة البيانات الجديدة منشورة.'; }
+  };
+  $('kList').onclick = async e => {
+    const tg = e.target.closest('[data-ktoggle]'), dl = e.target.closest('[data-kdel]');
+    try {
+      if (tg) { const c = coupons.find(x => x.code === tg.dataset.ktoggle); await F.updateDoc(F.doc(db, 'coupons', sid + '_' + c.code), { active: c.active === false }); }
+      if (dl && confirm(`تحذفين الكود ${dl.dataset.kdel}؟`)) await F.deleteDoc(F.doc(db, 'coupons', sid + '_' + dl.dataset.kdel));
+    } catch (er) { console.error(er); alert('ما انحفظ. تأكدي إن قواعد قاعدة البيانات الجديدة منشورة.'); }
+  };
   // وضع الإجازة
   $('vf').onsubmit = async e => {
     e.preventDefault();
@@ -385,6 +420,7 @@ function openShop(sid) {
       <b>طلب <span dir="ltr">${esc(o.no)}</span></b>${isStale(o) ? ' <span class="stale">ينتظر تحديث</span>' : ''}${o.shop === 'collab' && sid !== 'collab' ? ' <span class="tag">تعاون</span>' : ''} · ${o.createdAt ? esc(new Date(o.createdAt.seconds * 1000).toLocaleString('ar-OM')) : ''}<br>
       ${esc(o.name)} · <a href="tel:${esc(o.phone)}" dir="ltr">${esc(o.phone)}</a>${o.email ? ` · <span dir="ltr">${esc(o.email)}</span>` : ''}
       <ul>${(o.items || []).map(x => `<li>${x.q} × ${esc(x.name)}${x.vt ? ' (' + esc(x.vt) + ')' : ''}${x.opts?.length ? ' [' + esc(x.opts.join(' / ')) + ']' : ''} = ${omr(x.p * x.q)}</li>`).join('')}</ul>
+      ${o.coupon ? `<small>كود الخصم <b dir="ltr">${esc(o.coupon)}</b>: −${omr(o.discount)} (قبل الخصم ${omr(o.subtotal)})</small><br>` : ''}
       <b>المجموع: ${omr(o.total)}</b> · ${o.pay === 'transfer' ? 'الإيصال مرفوع' : 'الإيصال في انستقرام'}
       <div class="row" style="margin-top:6px;align-items:center;gap:8px"><label for="st-${esc(o.id)}">حالة الطلب</label><select id="st-${esc(o.id)}" data-status="${esc(o.id)}" data-shop="${esc(o.shop)}" data-no="${esc(o.no)}" data-phone="${esc(o.phone)}">${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}" ${(o.status || 'new') === k ? 'selected' : ''}>${v}</option>`).join('')}</select><span>يكون جاهز الساعة</span>${tpick(`data-ready="${esc(o.id)}" id="rd-${esc(o.id)}"`, o.ready)}<span class="msg" data-smsg="${esc(o.id)}"></span></div>
       ${o.receipt ? `<img src="${o.receipt}" alt="إيصال الدفع" data-big="1">` : ''}

@@ -23,6 +23,28 @@ service cloud.firestore {
         && get(p).data.get('vacToTs', null) is timestamp && request.time < get(p).data.vacToTs
         && (!(get(p).data.get('vacFromTs', null) is timestamp) || request.time >= get(p).data.vacFromTs);
     }
+    // كود الخصم صالح الحين؟
+    function couponOk(c) {
+      return c.active == true && (c.expTs == null || request.time < c.expTs) && (c.maxUses == 0 || c.used < c.maxUses);
+    }
+    function validCoupon(d) {
+      return d.keys().hasOnly(['shop', 'code', 'type', 'value', 'exp', 'expTs', 'maxUses', 'minTotal', 'used', 'active'])
+        && validShop(d.shop) && d.code is string && d.code.matches('^[A-Z0-9]{3,20}$')
+        && d.type in ['pct', 'amt'] && d.value is number && d.value > 0 && (d.type == 'amt' || d.value <= 100)
+        && d.exp is string && d.exp.size() <= 10 && (d.expTs == null || d.expTs is timestamp)
+        && d.maxUses is int && d.maxUses >= 0 && d.minTotal is number && d.minTotal >= 0
+        && d.used is int && d.active is bool;
+    }
+    // الطلب اللي فيه كود: الكود صالح، وانحسب استخدامه، والخصم ما يزيد عن المسموح
+    function couponUsed(o) {
+      let p = /databases/$(database)/documents/coupons/$(o.shop + '_' + o.coupon);
+      return o.coupon is string && exists(p) && get(p).data.shop == o.shop && couponOk(get(p).data)
+        && getAfter(p).data.used == get(p).data.used + 1
+        && o.subtotal is number && o.discount is number && o.discount >= 0
+        && o.subtotal >= get(p).data.minTotal
+        && o.discount <= (get(p).data.type == 'pct' ? o.subtotal * get(p).data.value / 100 : get(p).data.value) + 0.001
+        && o.total >= o.subtotal - o.discount - 0.001;
+    }
     function validDish(d) {
       return validShop(d.shop)
         && d.name is string && d.name.size() > 0 && d.name.size() <= 80
@@ -76,6 +98,20 @@ service cloud.firestore {
         && (!('c3' in request.resource.data) || request.resource.data.c3.matches('^#[0-9a-fA-F]{6}$'));
     }
 
+    // أكواد الخصم: coupons/{المحل}_{الكود}. المشتري يقرأ كود واحد بس لما يكتبه، وما يقدر يعرض كل الأكواد
+    match /coupons/{id} {
+      allow get: if true;
+      allow list: if canManage(resource.data.shop);
+      allow create: if canManage(request.resource.data.shop) && validCoupon(request.resource.data)
+        && id == request.resource.data.shop + '_' + request.resource.data.code && request.resource.data.used == 0;
+      // البائعة توقف أو تشغّل الكود، والطلب يزيد عدد الاستخدام واحد بس
+      allow update: if (canManage(resource.data.shop) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+                        && request.resource.data.active is bool)
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used'])
+            && request.resource.data.used == resource.data.used + 1 && couponOk(resource.data));
+      allow delete: if canManage(resource.data.shop);
+    }
+
     // أطباق المنيو وتوفرها
     match /dishes/{id} {
       allow read: if true;
@@ -95,7 +131,8 @@ service cloud.firestore {
     // الطلبات: أي زبون ينشئ طلب، والبائع يشوف طلبات محله وطلبات التعاون
     match /orders/{id} {
       allow create: if
-        request.resource.data.keys().hasOnly(['no','shop','name','email','phone','pay','items','pids','total','status','receipt','createdAt','uid'])
+        request.resource.data.keys().hasOnly(['no','shop','name','email','phone','pay','items','pids','total','status','receipt','createdAt','uid','coupon','discount','subtotal'])
+        && (!('coupon' in request.resource.data) || couponUsed(request.resource.data))
         && (!('pids' in request.resource.data) || (request.resource.data.pids is list && request.resource.data.pids.size() <= 40))
         && (!('uid' in request.resource.data) || (signedIn() && request.resource.data.uid == request.auth.uid))
         && request.resource.data.email is string && request.resource.data.email.size() < 100
