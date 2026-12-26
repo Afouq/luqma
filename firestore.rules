@@ -95,12 +95,17 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
 
-    // ربط إيميل البائع بمحله: المسؤولة بس تضيف وتحذف
+    // ربط إيميل البائع بمحله: المسؤولة تضيف وتحذف، والبائعة تضيف إيميلات لمحلها هي بس (من «أضف إيميل»)
+    // البائعة ما تقدر تغيّر إيميل مربوط بمحل ثاني، وما تشيل نفسها
+    function validRole(d) {
+      return d.keys().hasOnly(['shop']) && d.shop is string && d.shop != 'collab' && validShop(d.shop);
+    }
     match /roles/{email} {
       allow read: if isAdmin() || (signedIn() && request.auth.token.email == email);
-      allow create, update: if isAdmin() && request.resource.data.keys().hasOnly(['shop'])
-        && request.resource.data.shop is string && request.resource.data.shop != 'collab' && validShop(request.resource.data.shop);
-      allow delete: if isAdmin();
+      allow create: if email.matches('^[^@ /A-Z]+@[^@ /A-Z]+[.][^@ /A-Z]+$')
+        && validRole(request.resource.data) && canManage(request.resource.data.shop);
+      allow update: if isAdmin() && validRole(request.resource.data);
+      allow delete: if isAdmin() || (canManage(resource.data.shop) && request.auth.token.email != email);
     }
 
     // إظهار قسم التعاون

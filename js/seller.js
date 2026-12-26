@@ -94,7 +94,9 @@ function openShop(sid) {
   shopUnsub.push(F.onSnapshot(F.doc(db, 'shops', sid), d => {
     const v = { ...SHOPS[sid], ...(d.exists() ? d.data() : {}) };
     $('se').value = v.email || ''; $('st').value = v.transfer || '';
-    $('seMore').innerHTML = ''; (Array.isArray(v.emails) ? v.emails : []).forEach(addEmailBox);
+    savedExtra = Array.isArray(v.emails) ? v.emails : [];
+    $('seMore').innerHTML = ''; savedExtra.forEach(addEmailBox);
+    $('seHint').textContent = sid === 'collab' ? 'كل طلب تعاون جديد يوصل لكل الإيميلات هنا.' : 'كل إيميل هنا توصله الطلبات، ويقدر يدخل لوحة هذا المحل (بيانات المحل والمنيو والطلبات) بنفس الإيميل.';
     $('sName').value = v.name || s.name; $('sHandle').value = v.handle || s.handle || ''; $('sAbout').value = typeof v.about === 'string' ? v.about : (s.about || ''); $('sBio').value = (Array.isArray(v.bio) ? v.bio : (s.bio || [])).join('\n');
     $('emailWarn').hidden = validEmail(v.email);
     const t = s.theme || {}, hex = c => /^#[0-9a-fA-F]{6}$/.test(c || '');
@@ -174,7 +176,11 @@ function openShop(sid) {
     const bio = $('sBio').value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 4).map(x => x.slice(0, 80));
     if (!name) return $('smsg').textContent = 'اكتبي اسم المحل.';
     if (handle && !/^[A-Za-z0-9._]+$/.test(handle)) return $('smsg').textContent = 'حساب انستجرام فيه حروف إنجليزية وأرقام ونقطة و _ بس.';
-    try { await F.setDoc(F.doc(db, 'shops', sid), { email, transfer, logo: logoData, c1: $('sc1').value, c2: $('sc2').value, c3: $('sc3').value, name, handle, about, bio, emails: extra }, { merge: true }); $('smsg').textContent = 'انحفظ ✓'; }
+    try {
+      await F.setDoc(F.doc(db, 'shops', sid), { email, transfer, logo: logoData, c1: $('sc1').value, c2: $('sc2').value, c3: $('sc3').value, name, handle, about, bio, emails: extra }, { merge: true });
+      const note = sid === 'collab' ? '' : await syncAccess(sid, savedExtra, extra);
+      $('smsg').textContent = 'انحفظ ✓' + note;
+    }
     catch (er) { $('smsg').textContent = 'ما انحفظ. تأكد إن حسابك مربوط بهذا المحل، وإن قواعد قاعدة البيانات الجديدة منشورة.'; }
   };
 
@@ -632,6 +638,23 @@ function logoImg(file) {
     img.onerror = () => rej(new Error('img'));
     img.src = URL.createObjectURL(file);
   });
+}
+
+// الإيميلات الإضافية تدخل لوحة المحل نفسه: نضيف لها ربط بالمحل (roles)، ولما تنشال نشيله
+let savedExtra = [];
+async function syncAccess(sid, before, after) {
+  const mine = (me.email || '').toLowerCase(), taken = [];
+  // كل مرة تنحفظ نتأكد إن كل الإيميلات مربوطة (حتى اللي انضافت قبل هذي الميزة)
+  for (const e of after) {
+    try {
+      if (isAdmin) { const r = await F.getDoc(F.doc(db, 'roles', e)); if (r.exists() && r.data().shop !== sid) { taken.push(e); continue; } if (r.exists()) continue; }
+      await F.setDoc(F.doc(db, 'roles', e), { shop: sid });
+    } catch (er) { if (!before.includes(e)) taken.push(e); }
+  }
+  for (const e of before.filter(x => !after.includes(x) && x !== mine)) {
+    try { const r = isAdmin ? await F.getDoc(F.doc(db, 'roles', e)) : null; if (!r || (r.exists() && r.data().shop === sid)) await F.deleteDoc(F.doc(db, 'roles', e)); } catch (er) {}
+  }
+  return taken.length ? ` (هذي الإيميلات توصلها الطلبات، بس ما انربطت بلوحة المحل لأنها مربوطة من قبل: ${taken.join('، ')})` : '';
 }
 
 // إيميلات إضافية للطلبات
