@@ -17,7 +17,9 @@ async function initFirebase() {
   const { initializeApp } = await import(FB + 'firebase-app.js');
   fs = await import(FB + 'firebase-firestore.js');
   const app = initializeApp(firebaseConfig);
-  db = fs.getFirestore(app);
+  // نحفظ نسخة من البيانات في المتصفح، فالمرة الجاية تطلع المنيو والشعارات الجديدة على طول
+  try { db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
+  catch (e) { db = fs.getFirestore(app); }
   // حساب المشتري (اختياري): يحفظ بياناته ويشوف طلباته، وما له أي صلاحية في لوحة البائعين
   A = await import(FB + 'firebase-auth.js');
   auth = A.getAuth(app);
@@ -34,8 +36,8 @@ async function initFirebase() {
     live = {}; stock = {};
     snap.forEach(d => { const x = { id: d.id, ...d.data() }; (live[x.shop] ||= []).push(x); stock[d.id] = x; });
     Object.values(live).forEach(l => l.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
-    render();
-  });
+    dishesLoaded = true; render();
+  }, () => { dishesLoaded = true; render(); });
   fs.onSnapshot(fs.doc(db, 'settings', 'collab'), d => { collabOn = d.exists() && d.data().on === true; render(); });
   fs.onSnapshot(fs.collection(db, 'shops'), snap => {
     shopInfo = {}; snap.forEach(d => shopInfo[d.id] = d.data()); applyShopInfo(shopInfo); shopsLoaded = true; resolveShop(); paintNames(); applyTheme(); render();
@@ -110,7 +112,9 @@ const card = (s, p) => {
 // صفحة محل واحد بهويته: ?shop=cookiezu أو ?shop=rudsfork
 // المتاجر الجديدة تجي من قاعدة البيانات، فننتظرها قبل ما نعرض صفحتها
 const askedShop = new URLSearchParams(location.search).get('shop');
-let only = null, shopsLoaded = false;
+let only = null, shopsLoaded = false, dishesLoaded = false, waitOver = !firebaseReady;
+// ما نعرض المنيو القديم المكتوب في الكود قبل ما توصل بيانات اللوحة (أقصى 8 ثواني)
+setTimeout(() => { waitOver = true; render(); }, 8000);
 function resolveShop() {
   const s0 = shops.find(s => s.id === askedShop && !s.collab && !s.hidden);
   only = s0 ? askedShop : null;
@@ -132,7 +136,7 @@ const shopHero = s => `<header class="band shophero"><div class="wrap">${logoOf(
 function render() { renderInner(); paintStars(); loadStars(); }
 function renderInner() {
   const cl = document.getElementById('collabLink'); if (cl) cl.hidden = !(collabOn && productsOf(shops.find(s => s.collab)).length);
-  if (!only && askedShop && !shopsLoaded && firebaseReady) { document.getElementById('shops').innerHTML = '<section class="band"><div class="wrap"><p>لحظة، نجيب صفحة المتجر...</p></div></section>'; count(); return; }
+  if (!waitOver && !(shopsLoaded && dishesLoaded)) { document.getElementById('shops').innerHTML = '<section class="band"><div class="wrap"><p class="loading" style="text-align:center;padding:60px 0">لحظة، نجهّز المنيو...</p></div></section>'; count(); return; }
   if (only) { const s = shops.find(x => x.id === only); document.getElementById('shops').innerHTML = shopHero(s) + `<section class="band shop" id="${s.id}"><div class="wrap"><div class="grid">${productsOf(s).map(p => card(s, p)).join('')}</div></div></section>`; count(); return; }
   document.getElementById('shops').innerHTML = shops.filter(s => !s.hidden && (!s.collab || (collabOn && productsOf(s).length))).map(s => `
   <section class="band shop" id="${s.id}"><div class="wrap">
@@ -629,4 +633,4 @@ if (new URLSearchParams(location.search).has('track')) { drawTrack(); dlg.showMo
 document.getElementById('closeCart').onclick = () => dlg.close();
 
 render();
-initFirebase().catch(e => console.warn('firebase', e));
+initFirebase().catch(e => { console.warn('firebase', e); waitOver = true; render(); });
