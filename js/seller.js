@@ -1,4 +1,4 @@
-import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify, applyShopInfo, BUILTIN, PREFIX } from './menu.js?v=43';
+import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify, applyShopInfo, BUILTIN, PREFIX } from './menu.js?v=46';
 import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=43';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
