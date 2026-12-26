@@ -544,7 +544,20 @@ function openShop(sid) {
   };
 }
 
+// عداد الزوار للمسؤولين: اليوم والشهر والكل، وزيارات صفحة كل متجر
+async function drawVisits() {
+  const d = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10), m = d.slice(0, 7);
+  const get = async id => { try { const x = await F.getDoc(F.doc(db, 'visits', id)); return x.exists() ? (x.data().n || 0) : 0; } catch (e) { return null; } };
+  const [t, mo, all] = await Promise.all([get('d-' + d), get('m-' + m), get('total')]);
+  if (t === null) { $('visitTop').innerHTML = '<p>العداد يشتغل بعد نشر القواعد الجديدة.</p>'; $('visitShops').innerHTML = ''; return; }
+  const box = (k, v) => `<div style="flex:1 1 120px;border:2px solid var(--ink);border-radius:14px;padding:10px;text-align:center"><div style="font-size:26px;font-weight:800">${v}</div><small>${k}</small></div>`;
+  $('visitTop').innerHTML = box('اليوم', t) + box('هذا الشهر', mo) + box('من البداية', all);
+  const list = shops.filter(s => !s.collab), nums = await Promise.all(list.map(async s => [await get('s-' + s.id + '-' + m), await get('s-' + s.id)]));
+  $('visitShops').innerHTML = '<b>زيارات صفحة كل متجر</b>' + list.map((s, k) => `<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><span style="flex:1"><bdi>${esc(s.name)}</bdi></span><span>هذا الشهر ${nums[k][0] ?? 0} · من البداية ${nums[k][1] ?? 0}</span></div>`).join('');
+}
+
 function setupAdmin() {
+  drawVisits(); $('visitRefresh').onclick = () => drawVisits();
   const fillShops = () => { const v = $('rs').value; $('rs').innerHTML = shops.filter(s => !s.collab).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join(''); if (v) $('rs').value = v; };
   fillShops();
   // المتاجر: تتحدث في اللوحة أول ما تنضاف أو تتغير

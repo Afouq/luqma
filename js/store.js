@@ -39,9 +39,28 @@ async function initFirebase() {
     dishesLoaded = true; render();
   }, () => { dishesLoaded = true; render(); });
   fs.onSnapshot(fs.doc(db, 'settings', 'collab'), d => { collabOn = d.exists() && d.data().on === true; render(); });
+  countVisit();
   fs.onSnapshot(fs.collection(db, 'shops'), snap => {
     shopInfo = {}; snap.forEach(d => shopInfo[d.id] = d.data()); applyShopInfo(shopInfo); shopsLoaded = true; resolveShop(); paintNames(); applyTheme(); render();
   }, () => { shopsLoaded = true; resolveShop(); render(); });
+}
+
+// عداد الزوار: مرة وحدة لكل متصفح في اليوم (بتوقيت مسقط)، وزيارة صفحة المتجر تنحسب لحالها
+function countVisit() {
+  try {
+    const d = todayOM(), m = d.slice(0, 7), inc = { n: fs.increment(1) }, b = fs.writeBatch(db);
+    let any = false; const done = [];
+    if (localStorage.getItem('luqma-visit') !== d) {
+      ['total', 'd-' + d, 'm-' + m].forEach(id => b.set(fs.doc(db, 'visits', id), inc, { merge: true }));
+      done.push('luqma-visit'); any = true;
+    }
+    if (askedShop && /^[a-z0-9]{3,20}$/.test(askedShop) && localStorage.getItem('luqma-visit-' + askedShop) !== d) {
+      ['s-' + askedShop, 's-' + askedShop + '-' + m].forEach(id => b.set(fs.doc(db, 'visits', id), inc, { merge: true }));
+      done.push('luqma-visit-' + askedShop); any = true;
+    }
+    // نعلّم الزيارة بس لما تنحفظ، عشان لو القواعد للحين ما انتشرت تنحسب المرة الجاية
+    if (any) b.commit().then(() => done.forEach(k => localStorage.setItem(k, d))).catch(() => {});
+  } catch (e) {}
 }
 
 // أسماء المحلات في الشريط فوق وعنوان الصفحة

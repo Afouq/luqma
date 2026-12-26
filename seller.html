@@ -158,6 +158,14 @@ button.del:hover,button.del:focus-visible{background:#a3261f;color:#fff}
     <section id="orders"><p>ما في طلبات للحين.</p></section>
 
     <div id="adminBox" hidden>
+      <h2>الزوار</h2>
+      <section>
+        <p>كل متصفح ينحسب مرة وحدة في اليوم.</p>
+        <div class="row" id="visitTop" style="gap:12px;flex-wrap:wrap"></div>
+        <div id="visitShops" style="margin-top:10px"></div>
+        <div class="row" style="margin-top:10px"><button type="button" class="alt" id="visitRefresh">حدّث الأرقام</button></div>
+      </section>
+
       <h2>المتاجر</h2>
       <section>
         <p>أضيفي متجر جديد، ويطلع له تبويب فوق تضيفين منه أطباقه وبياناته، وصفحة خاصة في الموقع.</p>
@@ -201,6 +209,6 @@ button.del:hover,button.del:focus-visible{background:#a3261f;color:#fff}
   </div>
 </main>
 <dialog id="big"><img id="bigImg" alt="إيصال الدفع"><div class="row" style="padding:10px"><button type="button" id="bigClose">إغلاق</button></div></dialog>
-<script type="module" src="js/seller.js?v=46"></script>
+<script type="module" src="js/seller.js?v=48"></script>
 </body>
 </html>
