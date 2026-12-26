@@ -101,6 +101,9 @@ button.del:hover,button.del:focus-visible{background:#a3261f;color:#fff}
         <label for="sAbout">وصف قصير (يطلع في الصفحة الرئيسية)</label><input type="text" id="sAbout" maxlength="100">
         <label for="sBio">الكلام تحت الاسم في صفحة المحل (كل سطر لحاله، لين 4 سطور)</label><textarea id="sBio" rows="4" maxlength="340" style="width:100%;padding:8px 12px;border:2px solid var(--ink);border-radius:12px;font:16px Tajawal,sans-serif;background:var(--card);color:var(--ink)"></textarea>
         <label for="se">الإيميل اللي توصله الطلبات</label><input type="email" id="se" required>
+        <div id="seMore"></div>
+        <button type="button" class="alt" id="seAdd" style="margin-top:8px">+ أضف إيميل</button>
+        <small style="display:block;color:var(--soft)">كل طلب جديد يوصل لكل الإيميلات هنا (لين 5 إيميلات).</small>
         <label for="st">رقم التحويل اللي يشوفه الزبون</label><input type="text" id="st" inputmode="numeric" required maxlength="19">
         <label>شعار المحل (يطلع في صفحة المحل)</label>
         <div class="row" style="align-items:center;gap:12px"><img id="slogo" alt="" style="width:96px;height:96px;object-fit:contain;border-radius:50%;border:2px solid var(--ink);background:#fff" hidden><label class="sw" style="cursor:pointer">📷 ارفع الشعار<input type="file" id="slogoIn" accept="image/*" hidden></label><button type="button" class="alt" id="slogoRm">شيل الشعار</button></div>
@@ -170,6 +173,6 @@ button.del:hover,button.del:focus-visible{background:#a3261f;color:#fff}
   </div>
 </main>
 <dialog id="big"><img id="bigImg" alt="إيصال الدفع"><div class="row" style="padding:10px"><button type="button" id="bigClose">إغلاق</button></div></dialog>
-<script type="module" src="js/seller.js?v=41"></script>
+<script type="module" src="js/seller.js?v=42"></script>
 </body>
 </html>

@@ -83,6 +83,7 @@ function openShop(sid) {
   shopUnsub.push(F.onSnapshot(F.doc(db, 'shops', sid), d => {
     const v = { ...SHOPS[sid], ...(d.exists() ? d.data() : {}) };
     $('se').value = v.email || ''; $('st').value = v.transfer || '';
+    $('seMore').innerHTML = ''; (Array.isArray(v.emails) ? v.emails : []).forEach(addEmailBox);
     $('sName').value = v.name || s.name; $('sHandle').value = v.handle || s.handle || ''; $('sAbout').value = typeof v.about === 'string' ? v.about : (s.about || ''); $('sBio').value = (Array.isArray(v.bio) ? v.bio : (s.bio || [])).join('\n');
     $('emailWarn').hidden = validEmail(v.email);
     const t = s.theme || {}, hex = c => /^#[0-9a-fA-F]{6}$/.test(c || '');
@@ -154,12 +155,15 @@ function openShop(sid) {
     e.preventDefault();
     const email = $('se').value.trim(), transfer = $('st').value.trim();
     if (!validEmail(email)) return $('smsg').textContent = 'اكتب إيميل صحيح.';
+    const emails = [...$('seMore').querySelectorAll('input')].map(i => i.value.trim().toLowerCase()).filter(Boolean);
+    if (emails.some(e => !validEmail(e))) return $('smsg').textContent = 'في إيميل إضافي مكتوب غلط، صححيه أو احذفيه.';
+    const extra = [...new Set(emails)].filter(e => e !== email.toLowerCase()).slice(0, 4);
     if (!transfer) return $('smsg').textContent = 'اكتب رقم التحويل.';
     const name = $('sName').value.trim().slice(0, 40), handle = $('sHandle').value.trim().replace(/^@/, '').slice(0, 30), about = $('sAbout').value.trim().slice(0, 100);
     const bio = $('sBio').value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 4).map(x => x.slice(0, 80));
     if (!name) return $('smsg').textContent = 'اكتبي اسم المحل.';
     if (handle && !/^[A-Za-z0-9._]+$/.test(handle)) return $('smsg').textContent = 'حساب انستجرام فيه حروف إنجليزية وأرقام ونقطة و _ بس.';
-    try { await F.setDoc(F.doc(db, 'shops', sid), { email, transfer, logo: logoData, c1: $('sc1').value, c2: $('sc2').value, c3: $('sc3').value, name, handle, about, bio }, { merge: true }); $('smsg').textContent = 'انحفظ ✓'; }
+    try { await F.setDoc(F.doc(db, 'shops', sid), { email, transfer, logo: logoData, c1: $('sc1').value, c2: $('sc2').value, c3: $('sc3').value, name, handle, about, bio, emails: extra }, { merge: true }); $('smsg').textContent = 'انحفظ ✓'; }
     catch (er) { $('smsg').textContent = 'ما انحفظ. تأكد إن حسابك مربوط بهذا المحل، وإن قواعد قاعدة البيانات الجديدة منشورة.'; }
   };
 
@@ -565,6 +569,19 @@ function logoImg(file) {
     img.src = URL.createObjectURL(file);
   });
 }
+
+// إيميلات إضافية للطلبات
+function addEmailBox(val) {
+  const box = $('seMore');
+  if (box.children.length >= 4) return;
+  const d = document.createElement('div'); d.className = 'row'; d.style.cssText = 'gap:8px;margin-top:8px';
+  d.innerHTML = `<input type="email" maxlength="100" dir="ltr" placeholder="name@gmail.com" style="flex:1" aria-label="إيميل إضافي"><button type="button" class="alt" aria-label="احذف الإيميل">احذف</button>`;
+  d.querySelector('input').value = typeof val === 'string' ? val : '';
+  d.querySelector('button').onclick = () => { d.remove(); $('seAdd').hidden = false; };
+  box.appendChild(d); $('seAdd').hidden = box.children.length >= 4;
+  if (typeof val !== 'string') d.querySelector('input').focus();
+}
+$('seAdd').onclick = () => addEmailBox();
 
 // تصغير الصورة قبل حفظها في Firestore
 function shrink(file, max, limit) {

@@ -406,8 +406,8 @@ async function sendEmails(o) {
   const send = (to, subject) => emailjs.send(EMAILJS.serviceId, EMAILJS.templateId,
     { to_email: to, subject, shop_name: shopName, order_no: o.no, invoice: inv, site_name: SITE },
     { publicKey: EMAILJS.publicKey }).then(() => true).catch(e => { console.warn('email', e); return false; });
-  // طلب التعاون يوصل للمحلين ثنينهم ولإيميل التعاون
-  const to = [...new Set((o.shop === 'collab' ? ['collab', 'cookiezu', 'rudsfork'] : [o.shop]).map(id => conf(id).email).filter(validEmail))];
+  // الطلب يوصل لكل إيميلات المحل، وطلب التعاون يوصل للمحلين ثنينهم ولإيميل التعاون (كل إيميل = رسالة من حصة EmailJS)
+  const to = [...new Set((o.shop === 'collab' ? ['collab', 'cookiezu', 'rudsfork'] : [o.shop]).flatMap(id => [conf(id).email, ...(Array.isArray(conf(id).emails) ? conf(id).emails.slice(0, 4) : [])]).filter(validEmail).map(e => e.toLowerCase()))];
   const res = await Promise.all(to.map(e => send(e, `طلب جديد ${o.no} - ${SITE}`)));
   sent = { seller: res.some(Boolean) };
 }

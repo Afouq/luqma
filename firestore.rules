@@ -83,7 +83,8 @@ service cloud.firestore {
     match /shops/{shop} {
       allow read: if true;
       allow write: if validShop(shop) && canManage(shop)
-        && request.resource.data.keys().hasOnly(['email', 'transfer', 'logo', 'c1', 'c2', 'c3', 'vac', 'vacFrom', 'vacTo', 'vacMsg', 'vacFromTs', 'vacToTs', 'name', 'handle', 'about', 'bio'])
+        && request.resource.data.keys().hasOnly(['email', 'transfer', 'logo', 'c1', 'c2', 'c3', 'vac', 'vacFrom', 'vacTo', 'vacMsg', 'vacFromTs', 'vacToTs', 'name', 'handle', 'about', 'bio', 'emails'])
+        && (!('emails' in request.resource.data) || (request.resource.data.emails is list && request.resource.data.emails.size() <= 4))
         && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 40))
         && (!('handle' in request.resource.data) || (request.resource.data.handle is string && request.resource.data.handle.matches('^[A-Za-z0-9._]{0,30}$')))
         && (!('about' in request.resource.data) || (request.resource.data.about is string && request.resource.data.about.size() <= 100))
