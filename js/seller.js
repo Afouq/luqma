@@ -421,7 +421,7 @@ function openShop(sid) {
       ${esc(o.name)} · <a href="tel:${esc(o.phone)}" dir="ltr">${esc(o.phone)}</a>${o.email ? ` · <span dir="ltr">${esc(o.email)}</span>` : ''}
       <ul>${(o.items || []).map(x => `<li>${x.q} × ${esc(x.name)}${x.vt ? ' (' + esc(x.vt) + ')' : ''}${x.opts?.length ? ' [' + esc(x.opts.join(' / ')) + ']' : ''} = ${omr(x.p * x.q)}</li>`).join('')}</ul>
       ${o.coupon ? `<small>كود الخصم <b dir="ltr">${esc(o.coupon)}</b>: −${omr(o.discount)} (قبل الخصم ${omr(o.subtotal)})</small><br>` : ''}
-      <b>المجموع: ${omr(o.total)}</b> · ${o.pay === 'transfer' ? 'الإيصال مرفوع' : 'الإيصال في انستقرام'}
+      <b>المجموع: ${omr(o.total)}</b> · ${o.pay === 'transfer' ? 'الإيصال مرفوع' : 'الإيصال في انستجرام'}
       <div class="row" style="margin-top:6px;align-items:center;gap:8px"><label for="st-${esc(o.id)}">حالة الطلب</label><select id="st-${esc(o.id)}" data-status="${esc(o.id)}" data-shop="${esc(o.shop)}" data-no="${esc(o.no)}" data-phone="${esc(o.phone)}">${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}" ${(o.status || 'new') === k ? 'selected' : ''}>${v}</option>`).join('')}</select><span>يكون جاهز الساعة</span>${tpick(`data-ready="${esc(o.id)}" id="rd-${esc(o.id)}"`, o.ready)}<span class="msg" data-smsg="${esc(o.id)}"></span></div>
       ${o.receipt ? `<img src="${o.receipt}" alt="إيصال الدفع" data-big="1">` : ''}
     </div>`).join('') : '<p>ما في طلبات للحين.</p>';
