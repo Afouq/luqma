@@ -27,8 +27,9 @@ service cloud.firestore {
     }
     // بيانات المحل المسموحة
     function shopFields(d) {
-      return d.keys().hasOnly(['email', 'transfer', 'logo', 'c1', 'c2', 'c3', 'vac', 'vacFrom', 'vacTo', 'vacMsg', 'vacFromTs', 'vacToTs', 'name', 'handle', 'about', 'bio', 'emails', 'custom', 'prefix', 'hidden', 'created'])
+      return d.keys().hasOnly(['email', 'transfer', 'logo', 'c1', 'c2', 'c3', 'vac', 'vacFrom', 'vacTo', 'vacMsg', 'vacFromTs', 'vacToTs', 'name', 'handle', 'about', 'bio', 'emails', 'mute', 'custom', 'prefix', 'hidden', 'created'])
         && (!('emails' in d) || (d.emails is list && d.emails.size() <= 4))
+        && (!('mute' in d) || (d.mute is list && d.mute.size() <= 5))
         && (!('name' in d) || (d.name is string && d.name.size() <= 40))
         && (!('handle' in d) || (d.handle is string && d.handle.matches('^[A-Za-z0-9._]{0,30}$')))
         && (!('about' in d) || (d.about is string && d.about.size() <= 100))
