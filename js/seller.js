@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify } from './menu.js?v=38';
-import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=38';
+import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify } from './menu.js?v=41';
+import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=41';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = id => document.getElementById(id);
@@ -83,6 +83,7 @@ function openShop(sid) {
   shopUnsub.push(F.onSnapshot(F.doc(db, 'shops', sid), d => {
     const v = { ...SHOPS[sid], ...(d.exists() ? d.data() : {}) };
     $('se').value = v.email || ''; $('st').value = v.transfer || '';
+    $('sName').value = v.name || s.name; $('sHandle').value = v.handle || s.handle || ''; $('sAbout').value = typeof v.about === 'string' ? v.about : (s.about || ''); $('sBio').value = (Array.isArray(v.bio) ? v.bio : (s.bio || [])).join('\n');
     $('emailWarn').hidden = validEmail(v.email);
     const t = s.theme || {}, hex = c => /^#[0-9a-fA-F]{6}$/.test(c || '');
     ['c1', 'c2', 'c3'].forEach(k => $('s' + k).value = hex(v[k]) ? v[k] : (t[k] || '#ffffff'));
@@ -154,7 +155,11 @@ function openShop(sid) {
     const email = $('se').value.trim(), transfer = $('st').value.trim();
     if (!validEmail(email)) return $('smsg').textContent = 'اكتب إيميل صحيح.';
     if (!transfer) return $('smsg').textContent = 'اكتب رقم التحويل.';
-    try { await F.setDoc(F.doc(db, 'shops', sid), { email, transfer, logo: logoData, c1: $('sc1').value, c2: $('sc2').value, c3: $('sc3').value }, { merge: true }); $('smsg').textContent = 'انحفظ ✓'; }
+    const name = $('sName').value.trim().slice(0, 40), handle = $('sHandle').value.trim().replace(/^@/, '').slice(0, 30), about = $('sAbout').value.trim().slice(0, 100);
+    const bio = $('sBio').value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 4).map(x => x.slice(0, 80));
+    if (!name) return $('smsg').textContent = 'اكتبي اسم المحل.';
+    if (handle && !/^[A-Za-z0-9._]+$/.test(handle)) return $('smsg').textContent = 'حساب انستجرام فيه حروف إنجليزية وأرقام ونقطة و _ بس.';
+    try { await F.setDoc(F.doc(db, 'shops', sid), { email, transfer, logo: logoData, c1: $('sc1').value, c2: $('sc2').value, c3: $('sc3').value, name, handle, about, bio }, { merge: true }); $('smsg').textContent = 'انحفظ ✓'; }
     catch (er) { $('smsg').textContent = 'ما انحفظ. تأكد إن حسابك مربوط بهذا المحل، وإن قواعد قاعدة البيانات الجديدة منشورة.'; }
   };
 
@@ -538,10 +543,19 @@ function logoImg(file) {
   return new Promise((res, rej) => {
     const img = new Image();
     img.onload = () => {
+      // الشعار يطلع في دائرة: لو الصورة عريضة أو طويلة نكملها مربع بلون خلفيتها، عشان يطلع كامل
       let w = img.width, h = img.height, max = 512;
-      if (Math.max(w, h) > max) { const r = max / Math.max(w, h); w = Math.round(w * r); h = Math.round(h * r); }
-      const c = document.createElement('canvas'); c.width = w; c.height = h;
-      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
+      const sq = Math.max(w, h) / Math.min(w, h) > 1.1, side0 = Math.round(Math.max(w, h) * (sq ? 1.18 : 1));
+      const r = Math.min(1, max / side0); w = Math.round(w * r); h = Math.round(h * r);
+      const side = Math.round(side0 * r), c = document.createElement('canvas');
+      c.width = sq ? side : w; c.height = sq ? side : h;
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+      if (sq) {
+        const t = document.createElement('canvas'); t.width = 1; t.height = 1; const tx = t.getContext('2d');
+        tx.drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1); const [cr, cg, cb, ca] = tx.getImageData(0, 0, 1, 1).data;
+        x.fillStyle = ca < 20 ? '#ffffff' : `rgb(${cr},${cg},${cb})`; x.fillRect(0, 0, side, side);
+        x.drawImage(img, (side - w) / 2, (side - h) / 2, w, h);
+      } else x.drawImage(img, 0, 0, w, h);
       let out = c.toDataURL('image/png');
       if (out.length > 300000) { let q = 0.95; out = c.toDataURL('image/jpeg', q); while (out.length > 300000 && q > 0.6) { q -= 0.05; out = c.toDataURL('image/jpeg', q); } }
       URL.revokeObjectURL(img.src);

@@ -79,11 +79,15 @@ service cloud.firestore {
       allow update: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
     }
 
-    // بيانات المحل (إيميل الطلبات ورقم التحويل والشعار والألوان ووضع الإجازة): الكل يقرأ، البائع يعدل محله
+    // بيانات المحل (الاسم والكلام تحته، إيميل الطلبات، رقم التحويل، الشعار، الألوان، وضع الإجازة): الكل يقرأ، البائع يعدل محله
     match /shops/{shop} {
       allow read: if true;
       allow write: if validShop(shop) && canManage(shop)
-        && request.resource.data.keys().hasOnly(['email', 'transfer', 'logo', 'c1', 'c2', 'c3', 'vac', 'vacFrom', 'vacTo', 'vacMsg', 'vacFromTs', 'vacToTs'])
+        && request.resource.data.keys().hasOnly(['email', 'transfer', 'logo', 'c1', 'c2', 'c3', 'vac', 'vacFrom', 'vacTo', 'vacMsg', 'vacFromTs', 'vacToTs', 'name', 'handle', 'about', 'bio'])
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 40))
+        && (!('handle' in request.resource.data) || (request.resource.data.handle is string && request.resource.data.handle.matches('^[A-Za-z0-9._]{0,30}$')))
+        && (!('about' in request.resource.data) || (request.resource.data.about is string && request.resource.data.about.size() <= 100))
+        && (!('bio' in request.resource.data) || (request.resource.data.bio is list && request.resource.data.bio.size() <= 4))
         && (!('vac' in request.resource.data) || request.resource.data.vac is bool)
         && (!('vacMsg' in request.resource.data) || (request.resource.data.vacMsg is string && request.resource.data.vacMsg.size() <= 200))
         && (!('vacFrom' in request.resource.data) || (request.resource.data.vacFrom is string && request.resource.data.vacFrom.size() <= 10))

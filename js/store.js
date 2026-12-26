@@ -1,5 +1,5 @@
-import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify } from './menu.js?v=38';
-import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=38';
+import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify, applyShopInfo } from './menu.js?v=41';
+import { SHOPS, firebaseConfig, firebaseReady, EMAILJS, emailReady, validEmail } from './config.js?v=41';
 
 
 const SITE = 'لقمة هنية';
@@ -38,8 +38,14 @@ async function initFirebase() {
   });
   fs.onSnapshot(fs.doc(db, 'settings', 'collab'), d => { collabOn = d.exists() && d.data().on === true; render(); });
   fs.onSnapshot(fs.collection(db, 'shops'), snap => {
-    snap.forEach(d => shopInfo[d.id] = d.data()); applyTheme(); render();
+    snap.forEach(d => shopInfo[d.id] = d.data()); applyShopInfo(shopInfo); paintNames(); applyTheme(); render();
   });
+}
+
+// أسماء المحلات في الشريط فوق وعنوان الصفحة
+function paintNames() {
+  shops.forEach(s => { const a = document.querySelector(`nav a[href="?shop=${s.id}"]`); if (a) a.textContent = s.name; });
+  if (only) document.title = shops.find(s => s.id === only).name + ' · ' + SITE;
 }
 
 // وضع الإجازة: من يوم البداية لين يوم الرجوع (بتوقيت مسقط)، ويرجع الطلب تلقائي يوم الرجوع

@@ -96,6 +96,10 @@ button.del:hover,button.del:focus-visible{background:#a3261f;color:#fff}
       <p class="warn" id="emailWarn" hidden>إيميل الطلبات الحالي ليس إيميل حقيقي، فالطلبات ما بتوصلك بالإيميل. غيّره لإيميلك، والطلبات تظهر لك تحت في كل الأحوال.</p>
       <p id="collabBox" hidden><label class="sw"><input type="checkbox" id="collabOn">إظهار قسم التعاون في الموقع</label> <span class="msg" id="cmsg"></span><br><small>أضيفي أطباق التعاون تحت، وطلباتها توصل للمحلين ثنينهم.</small></p>
       <form id="sf">
+        <label for="sName">اسم المحل</label><input type="text" id="sName" maxlength="40" required>
+        <label for="sHandle">حساب انستجرام (بدون @)</label><input type="text" id="sHandle" maxlength="30" dir="ltr" placeholder="ruds_fork">
+        <label for="sAbout">وصف قصير (يطلع في الصفحة الرئيسية)</label><input type="text" id="sAbout" maxlength="100">
+        <label for="sBio">الكلام تحت الاسم في صفحة المحل (كل سطر لحاله، لين 4 سطور)</label><textarea id="sBio" rows="4" maxlength="340" style="width:100%;padding:8px 12px;border:2px solid var(--ink);border-radius:12px;font:16px Tajawal,sans-serif;background:var(--card);color:var(--ink)"></textarea>
         <label for="se">الإيميل اللي توصله الطلبات</label><input type="email" id="se" required>
         <label for="st">رقم التحويل اللي يشوفه الزبون</label><input type="text" id="st" inputmode="numeric" required maxlength="19">
         <label>شعار المحل (يطلع في صفحة المحل)</label>
@@ -166,6 +170,6 @@ button.del:hover,button.del:focus-visible{background:#a3261f;color:#fff}
   </div>
 </main>
 <dialog id="big"><img id="bigImg" alt="إيصال الدفع"><div class="row" style="padding:10px"><button type="button" id="bigClose">إغلاق</button></div></dialog>
-<script type="module" src="js/seller.js?v=38"></script>
+<script type="module" src="js/seller.js?v=41"></script>
 </body>
 </html>
