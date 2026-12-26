@@ -258,7 +258,7 @@ function drawCheckout(sid) {
       <label><input type="radio" name="pay" value="instagram"><span>تحويل وأرسل الإيصال للمحل في انستقرام</span></label>
     </div>
     <label class="f" for="cCode">كود الخصم (اختياري)</label>
-    <div class="row" style="display:flex;gap:8px"><input type="text" id="cCode" dir="ltr" maxlength="20" autocomplete="off" style="flex:1;text-transform:uppercase"><button type="button" data-coupon="${sid}">طبّق</button></div>
+    <div class="row" style="display:flex;gap:8px"><input type="text" id="cCode" dir="ltr" maxlength="20" autocomplete="off" style="flex:1;text-transform:uppercase"><button type="button" data-coupon="${sid}" style="min-height:46px;padding:0 20px;border-radius:999px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:700 16px Tajawal,sans-serif;cursor:pointer">طبّق</button></div>
     <p class="err" id="cpMsg" style="margin:4px 0"></p><div id="cpLine"></div>
     <div class="box">حوّل <b id="payAmt">${omr(total(l))}</b> على رقم المحل: <b class="num">${esc(num)}</b></div>
     <div id="rWrap">
