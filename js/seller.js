@@ -1,5 +1,5 @@
 import { shops, pid, omr, esc, STATUSES, trackPhone, readyText, notifyOk, notifyEnable, notify, applyShopInfo, BUILTIN, PREFIX } from './menu.js?v=46';
-import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail } from './config.js?v=43';
+import { SHOPS, firebaseConfig, firebaseReady, ADMIN_EMAILS, validEmail, EMAILJS, emailReady } from './config.js?v=43';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = id => document.getElementById(id);
@@ -562,7 +562,36 @@ async function drawVisits() {
   $('visitShops').innerHTML = '<b>زيارات صفحة كل متجر</b>' + list.map((s, k) => `<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><span style="flex:1"><bdi>${esc(s.name)}</bdi></span><span>هذا الشهر ${nums[k][0] ?? 0} · من البداية ${nums[k][1] ?? 0}</span></div>`).join('');
 }
 
+// تجربة إيميلات الطلبات: ترسل رسالة تجربة لكل إيميل عليه «توصله الطلبات»، وتبين سبب أي خطأ من EmailJS
+async function testMail() {
+  const out = $('mailOut'); out.innerHTML = 'جاري الإرسال...';
+  if (!emailReady) return out.textContent = 'إعدادات EmailJS ناقصة في الموقع.';
+  let emailjs;
+  try { ({ default: emailjs } = await import('https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/+esm')); } catch (e) { return out.textContent = 'ما قدرنا نحمّل EmailJS. تأكدي من الإنترنت وجربي مرة ثانية.'; }
+  const rows = [];
+  for (const sh of shops) {
+    let c = {}; try { const d = await F.getDoc(F.doc(db, 'shops', sh.id)); c = d.exists() ? d.data() : {}; } catch (e) {}
+    const mute = Array.isArray(c.mute) ? c.mute : [];
+    [c.email, ...(Array.isArray(c.emails) ? c.emails : [])].filter(validEmail).map(e => e.toLowerCase()).filter(e => !mute.includes(e)).forEach(e => rows.push([sh, e]));
+  }
+  const list = [...new Map(rows.map(r => [r[1], r])).values()];
+  if (!list.length) return out.textContent = 'ما في ولا إيميل عليه «توصله الطلبات».';
+  const why = e => { const t = String(e?.text || e?.message || e || ''); const st = e?.status;
+    if (/limit|quota|exceed/i.test(t) || st === 426 || st === 429) return 'خلصت رسائل EmailJS المجانية لهذا الشهر';
+    if (/gmail|grant|reconnect|token|auth/i.test(t)) return 'حساب الإيميل اللي يرسل في EmailJS يحتاج ينربط من جديد';
+    return (st ? st + ': ' : '') + (t || 'خطأ غير معروف'); };
+  const res = [];
+  for (const [sh, e] of list) {
+    try {
+      await emailjs.send(EMAILJS.serviceId, EMAILJS.templateId, { to_email: e, subject: 'تجربة إيميل الطلبات - لقمة هنية', shop_name: sh.name, order_no: 'تجربة', invoice: 'هذي رسالة تجربة من لوحة لقمة هنية عشان نتأكد إن إيميلات الطلبات توصل. ما فيها طلب حقيقي.', site_name: 'لقمة هنية' }, { publicKey: EMAILJS.publicKey });
+      res.push(`<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><span style="flex:1" dir="ltr">${esc(e)}</span><span class="ok">انرسلت ✓</span></div>`);
+    } catch (er) { console.warn(er); res.push(`<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><span style="flex:1" dir="ltr">${esc(e)}</span><span style="color:#a3261f;font-weight:700">ما انرسلت: ${esc(why(er))}</span></div>`); }
+  }
+  out.innerHTML = res.join('') + '<p><small>لو قال «انرسلت» وما لقتها البائعة، تشوف في البريد غير المرغوب (Junk أو Spam).</small></p>';
+}
+
 function setupAdmin() {
+  $('mailTest').onclick = testMail;
   drawVisits(); $('visitRefresh').onclick = () => drawVisits();
   const fillShops = () => { const v = $('rs').value; $('rs').innerHTML = shops.filter(s => !s.collab).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join(''); if (v) $('rs').value = v; };
   fillShops();

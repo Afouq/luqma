@@ -543,6 +543,7 @@ function showInvoice(o, when) {
     </tbody></table>
     ${o.coupon ? `<p>قبل الخصم: ${omr(o.subtotal)}<br>كود الخصم <b dir="ltr">${esc(o.coupon)}</b>: −${omr(o.discount)}</p>` : ''}${o.fulfil === 'delivery' ? `<p>توصيل: ${omr(o.deliveryFee || 0)}<br>العنوان: ${esc(o.address)}</p>` : o.fulfil === 'pickup' ? '<p>الاستلام: من البيت</p>' : ''}<p><b>المجموع: ${omr(o.total)}</b></p>
     <p>${o.pay === 'transfer' ? 'الدفع: تحويل، والإيصال وصل للمحل.' : 'الدفع: تحويل. ارسل صورة الإيصال وهذي الفاتورة للمحل في انستجرام.'}</p>
+    ${emailReady && !sent.seller ? `<p class="noprint" style="font-weight:700">طلبك انحفظ عند المحل، بس الإيميل ما وصلهم. لو تبي تتأكد، ارسل لهم هذي الفاتورة.</p>` : ''}
     <div class="acts noprint">
       <button type="button" id="invImg">نزّل الفاتورة كصورة</button>
       <button type="button" id="invCopy">انسخ الفاتورة</button>
