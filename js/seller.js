@@ -583,7 +583,7 @@ async function testMail() {
   const res = [];
   for (const [sh, e] of list) {
     try {
-      await emailjs.send(EMAILJS.serviceId, EMAILJS.templateId, { to_email: e, subject: 'تجربة إيميل الطلبات - لقمة هنية', shop_name: sh.name, order_no: 'تجربة', invoice: 'هذي رسالة تجربة من لوحة لقمة هنية عشان نتأكد إن إيميلات الطلبات توصل. ما فيها طلب حقيقي.', site_name: 'لقمة هنية' }, { publicKey: EMAILJS.publicKey });
+      await emailjs.send(EMAILJS.serviceId, EMAILJS.templateId, { to_email: e, email: e, user_email: e, recipient: e, subject: 'تجربة إيميل الطلبات - لقمة هنية', shop_name: sh.name, order_no: 'تجربة', invoice: 'هذي رسالة تجربة من لوحة لقمة هنية عشان نتأكد إن إيميلات الطلبات توصل. ما فيها طلب حقيقي.', site_name: 'لقمة هنية' }, { publicKey: EMAILJS.publicKey });
       res.push(`<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><span style="flex:1" dir="ltr">${esc(e)}</span><span class="ok">انرسلت ✓</span></div>`);
     } catch (er) { console.warn(er); res.push(`<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><span style="flex:1" dir="ltr">${esc(e)}</span><span style="color:#a3261f;font-weight:700">ما انرسلت: ${esc(why(er))}</span></div>`); }
   }
