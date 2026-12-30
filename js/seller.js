@@ -745,7 +745,7 @@ function shrink(file, max, limit) {
 // فتح وتسكير الأقسام بزر − / + جنب كل عنوان. أول مرة: كل الأقسام مسكّرة إلا «الطلبات»، وبعدها تنحفظ اختياراتش في هذا المتصفح
 (function setupFold() {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('luqma-fold') || '{}') || {}; } catch (e) {}
-  document.querySelectorAll('main h2').forEach(h => {
+  document.querySelectorAll('#dash h2').forEach(h => {
     const name = h.textContent.trim(), parts = [];
     for (let n = h.nextElementSibling; n && n.tagName !== 'H2'; n = n.nextElementSibling) parts.push(n);
     if (!parts.length) return;
