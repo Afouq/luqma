@@ -87,6 +87,10 @@ button.del:hover,button.del:focus-visible{background:#a3261f;color:#fff}
   .stat b{font-size:18px}
   button.del{min-height:32px;font-size:13px;padding:0 10px}
 }
+/* فتح وتسكير الأقسام */
+.foldh{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.fold{min-height:0!important;width:32px;height:32px;padding:0!important;border-radius:50%;font:700 20px/1 Tajawal,sans-serif!important;flex:none}
+.shut{display:none!important}
 </style>
 </head>
 <body>
@@ -239,6 +243,6 @@ button.del:hover,button.del:focus-visible{background:#a3261f;color:#fff}
   </div>
 </main>
 <dialog id="big"><img id="bigImg" alt="إيصال الدفع"><div class="row" style="padding:10px"><button type="button" id="bigClose">إغلاق</button></div></dialog>
-<script type="module" src="js/seller.js?v=53"></script>
+<script type="module" src="js/seller.js?v=54"></script>
 </body>
 </html>

@@ -741,3 +741,27 @@ function shrink(file, max, limit) {
     img.src = URL.createObjectURL(file);
   });
 }
+
+// فتح وتسكير الأقسام بزر − / + جنب كل عنوان. أول مرة: كل الأقسام مسكّرة إلا «الطلبات»، وبعدها تنحفظ اختياراتش في هذا المتصفح
+(function setupFold() {
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('luqma-fold') || '{}') || {}; } catch (e) {}
+  document.querySelectorAll('main h2').forEach(h => {
+    const name = h.textContent.trim(), parts = [];
+    for (let n = h.nextElementSibling; n && n.tagName !== 'H2'; n = n.nextElementSibling) parts.push(n);
+    if (!parts.length) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'fold';
+    h.classList.add('foldh'); h.prepend(b);
+    const set = open => {
+      parts.forEach(n => n.classList.toggle('shut', !open));
+      b.textContent = open ? '−' : '+'; b.setAttribute('aria-expanded', open);
+      b.setAttribute('aria-label', (open ? 'سكّر قسم ' : 'افتح قسم ') + name);
+    };
+    set(name in saved ? saved[name] : name === 'الطلبات');
+    h.addEventListener('click', () => {
+      const open = b.getAttribute('aria-expanded') !== 'true';
+      set(open); saved[name] = open;
+      try { localStorage.setItem('luqma-fold', JSON.stringify(saved)); } catch (e) {}
+    });
+  });
+})();
